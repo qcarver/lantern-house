@@ -539,14 +539,17 @@
       display: block; clip-path: none; inset: 0;
       background: #6b915c url("assets/white-house-grass.svg") center / cover no-repeat;
     }
-    .cell.wall.discovered::before {
+    /* A copse should read as trees even before the game is over. */
+    .cell.wall::before, .cell.wall.discovered::before {
       background: #668653 url("assets/copse.svg") center / contain no-repeat;
       box-shadow: inset 0 0 0 1px #567347;
+      filter: brightness(1.08) saturate(1.06);
     }
-    .cell.wall:not(.discovered)::before { filter: brightness(.2); }
-    .cell.unvisited::before { filter: brightness(.24) saturate(.4); }
+    .cell.wall.unvisited::before, .cell.wall:not(.discovered)::before { filter: brightness(.95); }
+    .cell.unvisited:not(.wall)::before { filter: brightness(.24) saturate(.4); }
     .fog { inset: 0; clip-path: none; background: #253a35; filter: none; }
     .seen .fog, .wall.discovered .fog { opacity: 0; }
+    .wall .fog { opacity: .12; pointer-events: none; }
     .cell.entry::after {
       content: ""; position: absolute; z-index: 2; top: 1%; right: 1%;
       width: 49%; height: 48%; pointer-events: none;
@@ -596,7 +599,7 @@
       <div class="play-lane">
         <section class="board-wrap" aria-label="White house grounds — Wumpus cave rules"><div id="board" role="grid"></div></section>
         <form class="config" id="config">
-          <label>Dimension <input id="dimension" type="number" min="3" max="8" value="4"></label>
+          <label>World size <input id="dimension" type="number" min="7" max="20" value="12" title="World width and height; visible window stays 7 by 7"></label>
           <label>Arrows <input id="arrows" type="number" min="0" max="9" value="1"></label>
           <label>Pillars % <input id="bumpers" type="number" min="0" max="35" value="20"></label>
           <label>Seed <input id="seed" type="text" value="first-cut" spellcheck="false"></label>
@@ -836,7 +839,7 @@
       if (fliesFadeTimer) clearInterval(fliesFadeTimer);
       fliesCue.pause(); fliesCue.currentTime = 0; fliesCue.volume = 0; fliesActive = false;
       const config = {
-        n: Math.max(3, Math.min(8, +document.querySelector("#dimension").value || 4)),
+        n: Math.max(7, Math.min(20, +document.querySelector("#dimension").value || 12)),
         arrows: Math.max(0, Math.min(9, +document.querySelector("#arrows").value || 0)),
         bumpers: Math.max(0, Math.min(35, +document.querySelector("#bumpers").value || 0)),
         possible: document.querySelector("#possible").checked,
@@ -1133,21 +1136,33 @@
       return state;
     }
 
+    const VIEW_SIZE = 7;
+    function cameraOrigin(position, n) {
+      const row = Math.floor(position / n), col = position % n;
+      // Follow the hero, but stop scrolling at the actual world boundary.
+      const clamp = value => Math.max(0, Math.min(n - VIEW_SIZE, value));
+      return { top: clamp(row - 3), left: clamp(col - 3) };
+    }
+
     function render() {
       const {cave} = game;
-      board.style.gridTemplateColumns = `repeat(${cave.n}, var(--tile-w))`;
-      board.style.gridTemplateRows = `repeat(${cave.n}, var(--tile-h))`;
+      const camera = cameraOrigin(game.position, cave.n);
+      board.style.gridTemplateColumns = `repeat(${VIEW_SIZE}, var(--tile-w))`;
+      board.style.gridTemplateRows = `repeat(${VIEW_SIZE}, var(--tile-h))`;
       board.replaceChildren();
       const reveal = game.ended || game.map;
       const breezeHere = percepts().has("breeze");
-      for (let i = 0; i < cave.n * cave.n; i++) {
-        const row = Math.floor(i / cave.n), col = i % cave.n;
+      // Draw exactly 49 visible cells; all game positions remain world indices.
+      for (let viewRow = 0; viewRow < VIEW_SIZE; viewRow++) {
+        for (let viewCol = 0; viewCol < VIEW_SIZE; viewCol++) {
+        const row = camera.top + viewRow, col = camera.left + viewCol;
+        const i = row * cave.n + col;
         const cell = document.createElement("button");
         cell.type = "button";
         cell.className = "cell";
-        cell.style.gridColumn = `${col + 1}`;
-        cell.style.gridRow = `${row + 1}`;
-        cell.style.zIndex = String(row + 1);
+        cell.style.gridColumn = `${viewCol + 1}`;
+        cell.style.gridRow = `${viewRow + 1}`;
+        cell.style.zIndex = String(viewRow + 1);
         if (game.moveVisual && i === game.position) {
           cell.classList.add("hero-in-transit");
         } else if (game.moveVisual && cave.blocked.has(i) &&
@@ -1238,6 +1253,7 @@
         fog.style.backgroundPosition = `${Math.floor(Math.random() * 5) * 25}% center`;
         cell.append(fog);
         if (!cell.classList.contains("discovered")) cell.addEventListener("click", () => moveToward(i));
+        }
       }
 
       ui.score.textContent = game.score;
