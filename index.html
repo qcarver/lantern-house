@@ -722,7 +722,7 @@
     #board.kitchen-region .scene-hotspot.menu-open .scene-noun {display:block;}
     #board.kitchen-region .scene-hotspot .scene-noun .percept-object {width:100%;height:100%;
       min-height:0;opacity:0;pointer-events:none;}
-    #board.kitchen-region .scene-hotspot .scene-noun .percept-action-menu {
+    #board.kitchen-region .scene-hotspot .scene-noun .percept-action-menu {pointer-events:auto;
       top:0;left:calc(100% + 4px);transform:none;z-index:20000;}
     #board.kitchen-region .scene-hotspot .scene-noun .percept-action-menu[hidden]{display:none;}
     #board.kitchen-region .scene-hotspot .scene-noun {width:100%;height:100%;}
@@ -1058,6 +1058,7 @@
         const r=Math.floor(i/n),c=i%n;
         if(r===0||r===n-1||c===0||c===n-1) blocked.add(i);
       }
+      for(const index of [24,25,31,32]) blocked.add(index); // table footprint
       return {n,entry:-1,behindHouse:-1,wumpus:-1,gold:-1,map:-1,
         blocked,discoveredBlocked:new Set(blocked),pits:new Set(),
         floorVariants:Array(n*n).fill(0)};
@@ -1067,7 +1068,7 @@
       if(to==="kitchen") {
         game.outdoorPosition=game.position;
         game.outdoorVisited=game.visited;
-        game.region="kitchen";game.position=24;
+        game.region="kitchen";game.position=29;
         game.visited=new Set(Array.from({length:49},(_,i)=>i));
         game.moveVisual=null;
         note("Kitchen. A sack smelling of peppers and a bottle rest nearby.");
@@ -1263,7 +1264,7 @@
       }
     }
     document.addEventListener("click",event=>{
-      if(event.target.closest(".percept-wrap")) return;
+      if(event.target.closest(".percept-wrap, .scene-hotspot")) return;
       if(selectedPerceptId!==null) { selectedPerceptId=null;refreshPerceptMenu(); }
     });
     document.addEventListener("keydown",event=>{
