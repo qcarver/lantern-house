@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 700" shape-rendering="crispEdges">
+<defs><pattern id="b" width="100" height="55" patternUnits="userSpaceOnUse"><rect width="100" height="55" fill="#977c59"/><path d="M0 53h100M50 0v53" stroke="#644b34" stroke-width="5"/></pattern></defs>
+<rect width="700" height="700" fill="#35403b"/><rect x="31" y="30" width="638" height="639" fill="#90704f" stroke="#503b30" stroke-width="17"/>
+<rect x="57" y="218" width="582" height="413" fill="url(#b)"/><path d="M48 150 350 43 652 150v80H48z" fill="#b59771" stroke="#614632" stroke-width="15"/>
+<path d="M105 163h490M185 114v182M511 114v182" stroke="#64472f" stroke-width="19"/>
+<rect x="114" y="332" width="157" height="116" fill="#8b613d" stroke="#553b29" stroke-width="12"/><path d="M125 375h134" stroke="#b99060" stroke-width="10"/>
+<rect x="320" y="278" width="110" height="69" fill="#6c7065" stroke="#484d48" stroke-width="12"/>
+<rect x="464" y="352" width="123" height="93" fill="#b17c4d" stroke="#61402d" stroke-width="13"/>
+<path d="M497 521h144v115H497z" fill="#3a352c" stroke="#ab895a" stroke-width="14"/>
+<path d="m511 618 55-83m-23 83 54-83m-23 83 50-83" stroke="#a0784c" stroke-width="14"/>
+<rect x="133" y="488" width="114" height="75" fill="#765b3c" stroke="#47382b" stroke-width="11"/>
+</svg>

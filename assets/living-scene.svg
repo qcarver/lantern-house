@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 700" shape-rendering="crispEdges">
+<defs><pattern id="p" width="100" height="100" patternUnits="userSpaceOnUse"><rect width="100" height="100" fill="#917958"/><path d="M0 0h100M0 0v100" stroke="#705b42" stroke-width="6"/></pattern></defs>
+<rect width="700" height="700" fill="#36423d"/><rect x="34" y="35" width="630" height="630" fill="#b89c79" stroke="#584030" stroke-width="16"/>
+<rect x="60" y="182" width="580" height="446" fill="url(#p)"/><path d="M60 170h580" stroke="#654938" stroke-width="27"/>
+<rect x="90" y="238" width="245" height="112" fill="#759784" stroke="#36554e" stroke-width="15"/><rect x="118" y="215" width="189" height="40" fill="#86aa94" stroke="#36554e" stroke-width="12"/>
+<rect x="112" y="348" width="35" height="40" fill="#40372f"/><rect x="279" y="348" width="35" height="40" fill="#40372f"/>
+<rect x="240" y="426" width="219" height="148" fill="#ac6248" stroke="#694431" stroke-width="13"/><rect x="260" y="442" width="180" height="112" fill="none" stroke="#d6a577" stroke-width="8"/>
+<rect x="295" y="473" width="98" height="57" fill="#85583b" stroke="#52392a" stroke-width="12"/>
+<rect x="496" y="201" width="93" height="230" fill="#725239" stroke="#40312a" stroke-width="12"/><path d="M509 263h68M509 332h68" stroke="#b48955" stroke-width="12"/>
+<rect x="581" y="295" width="78" height="151" fill="#292d2b" stroke="#a5794d" stroke-width="11"/>
+<rect x="92" y="491" width="102" height="93" fill="#a77a48" stroke="#5b3e2b" stroke-width="11"/>
+</svg>

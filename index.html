@@ -403,7 +403,7 @@
       width:38px;height:38px;border-radius:50%;border:2px solid #74502e;
       background:#f4dfa9;color:#4b301e;cursor:pointer;font:700 1.5rem Georgia,serif;}
     /* A single house sprite, anchored at the middle of its 3x3 footprint. */
-    .house-landmark {position:absolute;top:-105%;left:-104%;width:308%;height:308%;
+    .house-landmark {position:absolute;top:4%;left:4%;width:92%;height:92%;
       z-index:4;pointer-events:none;display:block;}
     .house-landmark img {display:block;width:100%;height:100%;object-fit:contain;filter:none;}
     .house-tile.wall::before,.house-tile.wall.discovered::before {
@@ -732,6 +732,12 @@
     .kitchen-hint {font-size:.78rem;color:#cbbd92;display:none;align-items:center;gap:8px;justify-content:center;padding:8px;}
     .kitchen-hint.visible {display:flex;}
     .kitchen-hint kbd {background:#2e3737;border:1px solid #b6aa8c;padding:2px 6px;border-radius:4px;}
+    /* Three room atlas: living room west; attic north; kitchen southeast. */
+    #board.kitchen-region {background-size:67% 67%;background-color:#687c63;}
+    #board.kitchen-region.living-region {
+      background:#7a735d url("assets/living-scene.svg") center/100% 100% no-repeat;}
+    #board.kitchen-region.attic-region {
+      background:#796f55 url("assets/attic-scene.svg") center/100% 100% no-repeat;}
   </style>
 </head>
 <body>
@@ -804,7 +810,7 @@
     const kitchenHint=document.querySelector("#kitchen-hint");
     let revealHeld=false,revealPinned=false;
     function updateHotspotReveal() {
-      board.classList.toggle("reveal-hotspots",game?.region==="kitchen"&&(revealHeld||revealPinned));
+      board.classList.toggle("reveal-hotspots",game?.region!=="grounds"&&(revealHeld||revealPinned));
       document.querySelector("#reveal-touch").setAttribute("aria-pressed",String(revealPinned));
     }
     document.querySelector("#reveal-touch").addEventListener("click",()=>{
@@ -994,7 +1000,7 @@
       }
       // Three contiguous house squares, an impassable roof and a south wall,
       // with room to walk around either end to reach the back window.
-      const houseCells=new Set([house,house+1,house+2,house-n,house-n+1,house-n+2,house+n,house+n+1,house+n+2]);
+      const houseCells=new Set([house]);
       for(const i of houseCells) blocked.add(i);
       // A few deliberately placed copses give the clearing a ragged edge
       // without obstructing the approach to the mailbox or the back window.
@@ -1025,7 +1031,9 @@
         walkingFrame = null; walkingFinishing = false;
         lastVisiblePercepts=new Set(); lastPerceptSignatures=new Map(); selectedPerceptId=null;
         game = {
-          moves: 0, config, cave, region:"grounds", kitchen:makeKitchen(),
+          moves: 0, config, cave, region:"grounds",
+          rooms:{kitchen:makeIndoorRoom("kitchen"),living:makeIndoorRoom("living"),attic:makeIndoorRoom("attic")},
+          roomPositions:{kitchen:29,living:26,attic:40},
           outdoorPosition:cave.entry, outdoorVisited:new Set([cave.entry]),
           windowState:"ajar", mailboxOpen:false,
           items:{"pepper-sack":"kitchen","water-bottle":"kitchen","readme":"mailbox","leaflet":"mailbox"},
@@ -1049,36 +1057,44 @@
     function action(id, label, effect) {
       return {id, label, glyph:ACTION_GLYPHS[id], run:effect};
     }
-    function activeCave(g=game) {
-      return g.region==="kitchen" ? g.kitchen : g.cave;
-    }
-    function makeKitchen() {
+    const HOUSE_GRAPH=Object.freeze({
+      living:{x:0,y:1,east:"kitchen"},
+      kitchen:{x:1,y:1,west:"living",north:"attic"},
+      attic:{x:1,y:0,south:"kitchen"}
+    });
+    function activeCave(g=game) {return g.region==="grounds"?g.cave:g.rooms[g.region];}
+    function makeIndoorRoom(id) {
       const n=7,blocked=new Set();
-      for(let i=0;i<n*n;i++) {
-        const r=Math.floor(i/n),c=i%n;
-        if(r===0||r===n-1||c===0||c===n-1) blocked.add(i);
+      for(let i=0;i<49;i++){
+        const r=Math.floor(i/7),c=i%7;
+        if(r===0||r===6||c===0||c===6)blocked.add(i);
       }
-      for(const index of [24,25,31,32]) blocked.add(index); // table footprint
+      if(id==="kitchen")for(const i of [24,25,31,32])blocked.add(i);
       return {n,entry:-1,behindHouse:-1,wumpus:-1,gold:-1,map:-1,
         blocked,discoveredBlocked:new Set(blocked),pits:new Set(),
-        floorVariants:Array(n*n).fill(0)};
+        floorVariants:Array(49).fill(0)};
     }
     function switchRegion(to) {
-      if(to===game.region) return;
-      if(to==="kitchen") {
-        game.outdoorPosition=game.position;
-        game.outdoorVisited=game.visited;
-        game.region="kitchen";game.position=29;
+      if(to===game.region)return;
+      const from=game.region;
+      if(from==="grounds"){game.outdoorPosition=game.position;game.outdoorVisited=game.visited;}
+      else game.roomPositions[from]=game.position;
+      game.region=to;
+      if(to==="grounds"){
+        game.position=game.outdoorPosition;game.visited=game.outdoorVisited;
+        note("You climb back outside behind the house.");
+      }else{
+        const starts={kitchen:29,living:26,attic:40};
+        game.position=game.roomPositions[to]??starts[to];
         game.visited=new Set(Array.from({length:49},(_,i)=>i));
-        game.moveVisual=null;
-        note("Kitchen. A sack smelling of peppers and a bottle rest nearby.");
-      } else if(to==="grounds") {
-        game.region="grounds";
-        game.position=game.outdoorPosition;
-        game.visited=game.outdoorVisited;
-        game.moveVisual=null;
-        note("You climb back out behind the house.");
+        const descriptions={
+          kitchen:"Kitchen. The living room lies west and the attic stairs rise north.",
+          living:"Living room. The kitchen is through the eastern doorway.",
+          attic:"Attic. The stairwell leads south and down into the kitchen."
+        };
+        note(descriptions[to]);
       }
+      game.moveVisual=null;walkingFrame=null;
       selectedPerceptId=null;lastVisiblePercepts=new Set();lastPerceptSignatures=new Map();
     }
     function transferItem(id,to) {
@@ -1115,6 +1131,17 @@
             :[read,take];
         }},
 
+      {id:"living-door",label:"Doorway",glyph:"▯",
+        flavor:g=>g.region==="living"?"The kitchen lies east.":"The living room lies west.",
+        visible:g=>g.region==="kitchen"||g.region==="living",
+        actions:g=>[action("enter",g.region==="kitchen"?"Enter Living Room":"Enter Kitchen",
+          ()=>switchRegion(game.region==="kitchen"?"living":"kitchen"))]},
+      {id:"attic-stairs",label:"Stairs",glyph:"▤",
+        flavor:g=>g.region==="attic"?"Stairs descend into the kitchen.":"Stairs rise to the attic.",
+        visible:g=>g.region==="kitchen"||g.region==="attic",
+        actions:g=>[action(g.region==="attic"?"leave":"enter",
+          g.region==="attic"?"Descend":"Ascend",
+          ()=>switchRegion(game.region==="attic"?"kitchen":"attic"))]},
       {id:"kitchen-window",label:"Window",image:"assets/window-half-open.svg",
         flavor:g=>g.windowState==="open"
           ? "The kitchen window is wide open; you can climb through."
@@ -1324,6 +1351,19 @@
       const cave=activeCave();
       const next=neighbor(game.position,direction,cave.n);
       game.transient=new Set();
+      // Crossing the threshold is graph traversal, not a hidden teleport.
+      const exits={
+        kitchen:{left:{at:22,to:"living",arrive:26},up:{at:12,to:"attic",arrive:40}},
+        living:{right:{at:26,to:"kitchen",arrive:22}},
+        attic:{down:{at:40,to:"kitchen",arrive:12}}
+      };
+      const exit=exits[game.region]?.[direction];
+      if(exit&&game.position===exit.at){
+        switchRegion(exit.to);game.position=exit.arrive;
+        note(game.region==="attic"?"You climb into the attic.":game.region==="living"
+          ?"You step into the living room.":"You return to the kitchen.");
+        render();return true;
+      }
       if(next<0||cave.blocked.has(next)) {
         game.transient.add("bump");
         note(game.region==="grounds"
@@ -1405,79 +1445,55 @@
     // Reject any overlap with the hero, the percept source, another percept,
     // or a visible world landmark. NW, SW, NE, SE is the preference order.
     function perceptSourceIndex(item,cave) {
-      if(game.region==="kitchen") return game.position;
+      if(game.region!=="grounds") return game.position;
       if(["mailbox","leaflet","readme"].includes(item.id)) return cave.mailbox;
       if(item.id==="kitchen-window") return cave.behindHouse;
       return game.position;
     }
+    // Percepts are interface tokens parked by the player's head, not scenery.
+    // Prefer the northeast crosshair; use adjacent crosses for additional nouns.
     function placeBoardPercepts(items,alerts,camera,cave) {
-      if(!items.length)return;
-      const n=VIEW_SIZE,hr=Math.floor(game.position/cave.n)-camera.top,
-        hc=game.position%cave.n-camera.left;
-      const occupied=new Set([hr*n+hc]);
-      const reserve=index=>{
-        const r=Math.floor(index/cave.n)-camera.top,c=index%cave.n-camera.left;
-        if(r>=0&&r<n&&c>=0&&c<n)occupied.add(r*n+c);
-      };
-      if(game.region==="grounds") {
-        reserve(cave.mailbox);reserve(cave.behindHouse);
-        for(const index of cave.houseCells)reserve(index);
-      }
-      const used=[];
-      const compass=[[-1,-1],[1,-1],[-1,1],[1,1]];
-      for(const item of items) {
-        const own=new Set(occupied);
-        reserve(perceptSourceIndex(item,cave));
-        for(const index of occupied)own.add(index);
-        let spot=null;
-        for(let radius=1;radius<=n&&!spot;radius++) {
-          for(const [dy,dx] of compass) {
-            const cy=hr+dy*radius,cx=hc+dx*radius;
-            if(cx<0||cy<0||cx>=n-1||cy>=n-1)continue;
-            const x=cx+.75,y=cy+.75; // midpoint at grid crosshair
-            const w=.625,h=.625; // glyph plus southeast shadow
-            let overlaps=false;
-            for(const index of own) {
-              const r=Math.floor(index/n),c=index%n;
-              if(x<c+1&&x+w>c&&y<r+1&&y+h>r){overlaps=true;break;}
-            }
-            if(overlaps||used.some(p=>x<p.x+p.w&&x+w>p.x&&y<p.y+p.h&&y+h>p.y))
-              continue;
-            spot={x,y,w,h};break;
-          }
-        }
-        if(!spot) {
-          // Saturated locations retain access to the percept at the top edge.
-          spot={x:.75+(used.length%(n-1)),y:.125,w:.625,h:.625};
-        }
-        used.push(spot);
-        const glyph=renderPerceptObject(item,alerts.has(item.id),"perceived");
-        glyph.classList.add("board-percept");
-        glyph.style.left=`calc(var(--tile-w) * ${spot.x})`;
-        glyph.style.top=`calc(var(--tile-h) * ${spot.y})`;
-        board.append(glyph);
-      }
+      const r=Math.floor(game.position/cave.n)-camera.top,c=game.position%cave.n-camera.left;
+      const offsets=[[0,1],[0,0],[-1,1],[1,1],[-1,0],[1,0],[0,2],[-1,2]];
+      items.forEach((item,i)=>{
+        const [dy,dx]=offsets[i%offsets.length];
+        const x=Math.max(0,Math.min(6.5,c+dx-.25));
+        const y=Math.max(0,Math.min(6.5,r+dy-.25));
+        const tile=renderPerceptObject(item,alerts.has(item.id),"perceived");
+        tile.classList.add("board-percept");
+        tile.style.left=`calc(var(--tile-w) * ${x})`;
+        tile.style.top=`calc(var(--tile-h) * ${y})`;
+        board.append(tile);
+      });
     }
 
     // Normalized rectangles share their scene's 700×700 coordinate space.
     // All events dispatch the existing noun/verb actions—no duplicate state.
     const KITCHEN_HOTSPOTS={
-      "water-bottle":{x:307,y:347,w:57,h:100},
-      "pepper-sack":{x:371,y:337,w:81,h:111},
-      "kitchen-window":{x:422,y:86,w:139,h:121}
+      kitchen:{
+        "water-bottle":{x:307,y:347,w:57,h:100},
+        "pepper-sack":{x:371,y:337,w:81,h:111},
+        "kitchen-window":{x:422,y:86,w:139,h:121},
+        "living-door":{x:70,y:350,w:86,h:110},
+        "attic-stairs":{x:570,y:100,w:79,h:143}
+      },
+      living:{"living-door":{x:565,y:295,w:87,h:155}},
+      attic:{"attic-stairs":{x:526,y:517,w:128,h:130}}
     };
     function placeKitchenHotspots(items,alerts) {
       for(const item of items) {
-        const region=KITCHEN_HOTSPOTS[item.id];
+        const region=KITCHEN_HOTSPOTS[game.region]?.[item.id];
         if(!region)continue;
         const hit=document.createElement("button");
         hit.type="button";
         hit.className="scene-hotspot";
         if(alerts.has(item.id))hit.classList.add("scene-alert");
-        hit.style.left=(region.x/700*100)+"%";
-        hit.style.top=(region.y/700*100)+"%";
-        hit.style.width=(region.w/700*100)+"%";
-        hit.style.height=(region.h/700*100)+"%";
+        const scale=game.region==="kitchen"?.67:1;
+        const pad=(1-scale)/2;
+        hit.style.left=((pad+region.x/700*scale)*100)+"%";
+        hit.style.top=((pad+region.y/700*scale)*100)+"%";
+        hit.style.width=(region.w/700*scale*100)+"%";
+        hit.style.height=(region.h/700*scale*100)+"%";
         hit.title=item.label+" — "+flavorOf(item);
         hit.setAttribute("aria-label",item.label+". Show actions.");
         hit.setAttribute("aria-expanded",String(selectedPerceptId===item.id));
@@ -1504,14 +1520,16 @@
 
     function render() {
       const cave=activeCave();
-      board.classList.toggle("kitchen-region",game.region==="kitchen");
-      kitchenHint.classList.toggle("visible",game.region==="kitchen");
+      board.classList.toggle("kitchen-region",game.region!=="grounds");
+      board.classList.toggle("living-region",game.region==="living");
+      board.classList.toggle("attic-region",game.region==="attic");
+      kitchenHint.classList.toggle("visible",game.region!=="grounds");
       updateHotspotReveal();
       const camera = cameraOrigin(game.position, cave.n);
       board.style.gridTemplateColumns = `repeat(${VIEW_SIZE}, var(--tile-w))`;
       board.style.gridTemplateRows = `repeat(${VIEW_SIZE}, var(--tile-h))`;
       board.replaceChildren();
-      const reveal = game.region==="kitchen" || game.ended || game.map;
+      const reveal = game.region!=="grounds" || game.ended || game.map;
       const breezeHere = false;
       // Draw exactly 49 visible cells; all game positions remain world indices.
       for (let viewRow = 0; viewRow < VIEW_SIZE; viewRow++) {
@@ -1550,7 +1568,7 @@
         cell.setAttribute("aria-label", cell.classList.contains("discovered") ? `Copse of trees at room ${i + 1}` : `${seen ? "Explored" : "Unknown"} room ${i + 1}`);
         board.append(cell);
 
-        if(game.region==="grounds"&&i===cave.house+1) {
+        if(game.region==="grounds"&&i===cave.house) {
           const landmark=entity("house-landmark");
           const img=new Image();img.src="assets/white-house.svg";img.alt="";
           landmark.append(img);cell.append(landmark);
@@ -1691,7 +1709,7 @@
           item,false,category));
         ui.things.append(row);
       }
-      if(game.region==="kitchen") placeKitchenHotspots(visibleObjects,alerts);
+      if(game.region!=="grounds") placeKitchenHotspots(visibleObjects,alerts);
       else placeBoardPercepts(visibleObjects,alerts,camera,cave);
       lastVisiblePercepts=visibleIds;
       lastPerceptSignatures=currentSignatures;
