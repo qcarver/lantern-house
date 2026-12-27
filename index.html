@@ -232,6 +232,7 @@
     .play-lane > .config { width: 100%; box-sizing: border-box; margin: 0; justify-content: space-between; }
 
     #board {
+      position:relative;
       display: grid;
       gap: 0;
       width: max-content;
@@ -401,8 +402,26 @@
     .document-close {position:absolute;right:10px;top:10px;z-index:3;
       width:38px;height:38px;border-radius:50%;border:2px solid #74502e;
       background:#f4dfa9;color:#4b301e;cursor:pointer;font:700 1.5rem Georgia,serif;}
-    .house-landmark {position:absolute;inset:5% 7%;z-index:3;pointer-events:none;}
-    .house-landmark img {width:100%;height:100%;object-fit:contain;filter:none;}
+    /* A single house sprite, anchored at the middle of its 3x3 footprint. */
+    .house-landmark {position:absolute;top:-105%;left:-104%;width:308%;height:308%;
+      z-index:4;pointer-events:none;display:block;}
+    .house-landmark img {display:block;width:100%;height:100%;object-fit:contain;filter:none;}
+    .house-tile.wall::before,.house-tile.wall.discovered::before {
+      display:block;clip-path:none;background:#81946e;filter:none;box-shadow:none;
+    }
+    .house-tile.wall .fog {opacity:0;pointer-events:none;}
+    /* Half-size blue percepts sit on grid intersections, with a southeast shadow. */
+    #board .board-percept {position:absolute;z-index:11000;
+      width:calc(var(--tile-w) * .5);height:calc(var(--tile-h) * .5);
+      pointer-events:auto;overflow:visible;}
+    #board .board-percept .percept-object {width:100%;height:100%;min-height:0;
+      padding:1px;display:flex;flex-direction:column;justify-content:center;
+      box-shadow:calc(var(--tile-w) * .125) calc(var(--tile-h) * .125) 0 #172225a6,
+        0 5px 9px #0009;}
+    #board .board-percept .percept-object img {width:60%;height:60%;max-height:70%;flex-shrink:1;}
+    #board .board-percept .percept-glyph {font-size:clamp(14px,1.7vw,22px);}
+    #board .board-percept .percept-label {font-size:clamp(8px,.7vw,10px);line-height:1;}
+
     .house-tile.wall::before,.house-tile.wall.discovered::before {
       background:#8d816b;filter:none;box-shadow:inset 0 0 0 2px #7a6e58;
     }
@@ -749,6 +768,10 @@
     const documentSheet=document.querySelector(".document-sheet");
     let documentReturnFocus=null;
     const DOCUMENTS={
+      leaflet:[
+        {heading:"A Note to the Adventurer",body:"Welcome, traveler, to the grounds of Lantern House. There are places to explore, things to discover, and choices whose consequences may surprise you."},
+        {heading:"A Useful Hint",body:"Look closely at what you encounter. Open what can open, carry what may prove helpful, and revisit places when their circumstances change. No secret command is required."}
+      ],
       readme:[
         {heading:"Welcome to Lantern House",
           body:"A small house waits in a quiet clearing. Your adventure begins with observation, curiosity, and the things you choose to carry."},
@@ -947,7 +970,7 @@
           moves: 0, config, cave, region:"grounds", kitchen:makeKitchen(),
           outdoorPosition:cave.entry, outdoorVisited:new Set([cave.entry]),
           windowState:"ajar", mailboxOpen:false,
-          items:{"pepper-sack":"kitchen","water-bottle":"kitchen","readme":"mailbox"},
+          items:{"pepper-sack":"kitchen","water-bottle":"kitchen","readme":"mailbox","leaflet":"mailbox"},
           position: cave.entry, facing: "right", arrows: config.arrows,
           score: 0, gold: false, map: false, wumpusAlive: true, alive: true, ended: false,
           visited: new Set([cave.entry]), transient: new Set(), trail: ["West of House."],
@@ -1002,18 +1025,25 @@
     function transferItem(id,to) {
       const from=game.items[id];
       game.items[id]=to;
-      const labels={"pepper-sack":"sack","water-bottle":"bottle","readme":"README"};
+      const labels={"pepper-sack":"sack","water-bottle":"bottle","readme":"README","leaflet":"leaflet"};
       note(to==="inventory" ? "You take the "+labels[id]+"." :
         "You put down the "+labels[id]+".");
     }
     const PERCEPT_CATALOG = [
       {id:"mailbox",label:"Mailbox",image:"assets/mailbox.svg",
-        flavor:g=>g.mailboxOpen?"The mailbox is open. There is a folded README inside."
+        flavor:g=>g.mailboxOpen?"The mailbox contains a leaflet and a folded README."
           :"A small wooden mailbox, its lid firmly closed.",
         visible:g=>g.region==="grounds"&&g.position===g.cave.mailbox,
         actions:g=>g.mailboxOpen
           ?[action("close","Close",()=>{game.mailboxOpen=false;note("You close the mailbox.");})]
-          :[action("open","Open",()=>{game.mailboxOpen=true;note("Inside the mailbox lies a README.");})]},
+          :[action("open","Open",()=>{game.mailboxOpen=true;note("Inside lie a leaflet and a README.");})]},
+      {id:"leaflet",label:"Leaflet",image:"assets/readme.svg",
+        flavor:"An introductory leaflet for new adventurers.",
+        visible:g=>g.items.leaflet===g.region||(g.items.leaflet==="mailbox"&&g.mailboxOpen&&g.region==="grounds"&&g.position===g.cave.mailbox),
+        inventory:g=>g.items.leaflet==="inventory",
+        actions:g=>g.items.leaflet==="inventory"
+          ?[action("read","Read",()=>showDocument("leaflet")),action("drop","Drop",()=>transferItem("leaflet",game.region))]
+          :[action("read","Read",()=>showDocument("leaflet")),action("take","Take",()=>transferItem("leaflet","inventory"))]},
       {id:"readme",label:"README",image:"assets/readme.svg",
         flavor:"A folded parchment titled README.md.",
         visible:g=>g.items.readme===g.region||(g.items.readme==="mailbox"&&g.mailboxOpen&&g.region==="grounds"&&g.position===g.cave.mailbox),
@@ -1312,6 +1342,64 @@
       return { top: clamp(row - 3), left: clamp(col - 3) };
     }
 
+    // A grid-crosshair placement is a half-cell centered across four tiles.
+    // Reject any overlap with the hero, the percept source, another percept,
+    // or a visible world landmark. NW, SW, NE, SE is the preference order.
+    function perceptSourceIndex(item,cave) {
+      if(game.region==="kitchen") return game.position;
+      if(["mailbox","leaflet","readme"].includes(item.id)) return cave.mailbox;
+      if(item.id==="kitchen-window") return cave.behindHouse;
+      return game.position;
+    }
+    function placeBoardPercepts(items,arrivals,camera,cave) {
+      if(!items.length)return;
+      const n=VIEW_SIZE,hr=Math.floor(game.position/cave.n)-camera.top,
+        hc=game.position%cave.n-camera.left;
+      const occupied=new Set([hr*n+hc]);
+      const reserve=index=>{
+        const r=Math.floor(index/cave.n)-camera.top,c=index%cave.n-camera.left;
+        if(r>=0&&r<n&&c>=0&&c<n)occupied.add(r*n+c);
+      };
+      if(game.region==="grounds") {
+        reserve(cave.mailbox);reserve(cave.behindHouse);
+        for(const index of cave.houseCells)reserve(index);
+      }
+      const used=[];
+      const compass=[[-1,-1],[1,-1],[-1,1],[1,1]];
+      for(const item of items) {
+        const own=new Set(occupied);
+        reserve(perceptSourceIndex(item,cave));
+        for(const index of occupied)own.add(index);
+        let spot=null;
+        for(let radius=1;radius<=n&&!spot;radius++) {
+          for(const [dy,dx] of compass) {
+            const cy=hr+dy*radius,cx=hc+dx*radius;
+            if(cx<0||cy<0||cx>=n-1||cy>=n-1)continue;
+            const x=cx+.75,y=cy+.75; // midpoint at grid crosshair
+            const w=.625,h=.625; // glyph plus southeast shadow
+            let overlaps=false;
+            for(const index of own) {
+              const r=Math.floor(index/n),c=index%n;
+              if(x<c+1&&x+w>c&&y<r+1&&y+h>r){overlaps=true;break;}
+            }
+            if(overlaps||used.some(p=>x<p.x+p.w&&x+w>p.x&&y<p.y+p.h&&y+h>p.y))
+              continue;
+            spot={x,y,w,h};break;
+          }
+        }
+        if(!spot) {
+          // Saturated locations retain access to the percept at the top edge.
+          spot={x:.75+(used.length%(n-1)),y:.125,w:.625,h:.625};
+        }
+        used.push(spot);
+        const glyph=renderPerceptObject(item,arrivals.some(a=>a.id===item.id),"perceived");
+        glyph.classList.add("board-percept");
+        glyph.style.left=`calc(var(--tile-w) * ${spot.x})`;
+        glyph.style.top=`calc(var(--tile-h) * ${spot.y})`;
+        board.append(glyph);
+      }
+    }
+
     function render() {
       const cave=activeCave();
       board.classList.toggle("kitchen-region",game.region==="kitchen");
@@ -1351,15 +1439,14 @@
           cell.classList.add("wall");
           if (cave.discoveredBlocked.has(i) || game.map) cell.classList.add("discovered");
         }
-        if (cave.blocked.has(i) && (cave.discoveredBlocked.has(i) || game.map)) {
-          cell.classList.add("copse");
-        }
+        if (cave.blocked.has(i) && (cave.discoveredBlocked.has(i) || game.map)
+          && !(game.region==="grounds"&&cave.houseCells.has(i))) cell.classList.add("copse");
         if (game.region==="grounds" && i === cave.entry) cell.classList.add("origin");
         if (game.region==="grounds"&&i === cave.behindHouse) cell.classList.add("behind-house");
         cell.setAttribute("aria-label", cell.classList.contains("discovered") ? `Copse of trees at room ${i + 1}` : `${seen ? "Explored" : "Unknown"} room ${i + 1}`);
         board.append(cell);
 
-        if(game.region==="grounds"&&cave.houseCells.has(i)) {
+        if(game.region==="grounds"&&i===cave.house+1) {
           const landmark=entity("house-landmark");
           const img=new Image();img.src="assets/white-house.svg";img.alt="";
           landmark.append(img);cell.append(landmark);
@@ -1479,7 +1566,7 @@
       // Independent, unlabeled rows only exist when they contain nouns. The
       // first visible row is inventory whenever there are no percepts.
       for(const [category,items] of [
-        ["perceived",visibleObjects],["carried",carriedObjects],["inert",inertObjects]
+        ["carried",carriedObjects],["inert",inertObjects]
       ]) {
         if(!items.length) continue;
         const row=document.createElement("div");
@@ -1489,6 +1576,7 @@
           item,category==="perceived"&&arrivals.some(arrival=>arrival.id===item.id),category));
         ui.things.append(row);
       }
+      placeBoardPercepts(visibleObjects,arrivals,camera,cave);
       lastVisiblePercepts=visibleIds;
       if(arrivals.length && game.moves>0 && game.alive && !game.ended) {
         perceptCue.volume=.34; playSound(perceptCue,"New percept");
