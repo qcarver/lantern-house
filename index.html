@@ -739,8 +739,8 @@
     #board.kitchen-region.attic-region {
       background:#796f55 url("assets/attic-scene.svg") center/100% 100% no-repeat;}
     #board.kitchen-region .kitchen-scene-object {
-      position:absolute; width:67%;height:67%;left:16.5%;top:16.5%;
-      object-fit:fill;pointer-events:none;z-index:8000;
+      position:absolute;object-fit:fill;pointer-events:none;z-index:8000;
+      image-rendering:pixelated;
     }
     #board.kitchen-region.attic-region {background-color:#111821;}
     #board.kitchen-region.attic-region .cell:not(.has-agent){filter:brightness(.52);}
@@ -1587,17 +1587,26 @@
     };
     // The illustration's movable objects are the SAME drawing paths as
     // its original table art, now independently rendered according to state.
+    // Same transparent sprite is shared by the room overlay, nearby
+    // percept tile, and carried/inventory tile. No duplicate object art.
+    const THING_SPRITES=Object.freeze({
+      "water-bottle":"assets/water-bottle.svg",
+      "pepper-sack":"assets/pepper-sack.svg"
+    });
     function placeKitchenArt() {
       if(game.region!=="kitchen")return;
-      for(const [id,asset] of [
-        ["water-bottle","assets/kitchen-bottle-art.svg"],
-        ["pepper-sack","assets/kitchen-pepper-art.svg"]
-      ]) {
+      const scale=.67,pad=(1-scale)/2;
+      for(const id of Object.keys(THING_SPRITES)) {
         if(game.items[id]!=="kitchen")continue;
+        const region=KITCHEN_HOTSPOTS.kitchen[id];
         const img=document.createElement("img");
         img.className="kitchen-scene-object";
-        img.src=asset;img.alt="";
-        img.setAttribute("aria-hidden","true");
+        img.src=THING_SPRITES[id];
+        img.alt="";img.setAttribute("aria-hidden","true");
+        img.style.left=((pad+region.x/700*scale)*100)+"%";
+        img.style.top=((pad+region.y/700*scale)*100)+"%";
+        img.style.width=(region.w/700*scale*100)+"%";
+        img.style.height=(region.h/700*scale*100)+"%";
         board.append(img);
       }
     }
