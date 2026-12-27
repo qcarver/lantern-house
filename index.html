@@ -694,6 +694,12 @@
     .compass button { flex: 1; color: #f2e8c9; border: 1px solid #917e59; background: #314b40; border-radius:5px; padding: 8px 3px; cursor:pointer; font-weight:bold; }
     .compass button:hover, .compass button:focus-visible { background:#557b65; }
     @media (max-width: 520px) { :root { --tile-w: clamp(56px, 18vw, 84px); --tile-h: var(--tile-w); } }
+    /* These authored styles intentionally override the old Wumpus tile theme. */
+    .cell.house-tile.wall::before,.cell.house-tile.wall.discovered::before {
+      display:block;clip-path:none;background:#8d9b77;filter:none;box-shadow:none;
+    }
+    .cell.house-tile .fog {opacity:0;}
+    .cell.house-tile {background:#859475;}
   </style>
 </head>
 <body>
@@ -941,6 +947,9 @@
       // with room to walk around either end to reach the back window.
       const houseCells=new Set([house,house+1,house+2,house-n,house-n+1,house-n+2,house+n,house+n+1,house+n+2]);
       for(const i of houseCells) blocked.add(i);
+      // A few deliberately placed copses give the clearing a ragged edge
+      // without obstructing the approach to the mailbox or the back window.
+      for(const [r,c] of [[3,3],[3,4],[4,3],[8,3],[8,4],[9,5]]) blocked.add(r*n+c);
       const behindHouse=4*n+9; // along the north/east side, accessible from clearing
       blocked.delete(behindHouse);
       return {n,entry,mailbox,house,houseCells,behindHouse,
@@ -1430,7 +1439,7 @@
         cell.style.setProperty("--floor-frame", cave.floorVariants[i]);
         cell.style.setProperty("--floor-position", `${cave.floorVariants[i] / 14 * 100}%`);
         cell.setAttribute("role", "gridcell");
-        const seen = reveal || game.visited.has(i) ||
+        const seen = reveal || game.visited.has(i) || cave.blocked.has(i) ||
           (game.region==="grounds"&&(i===cave.mailbox||cave.houseCells.has(i)));
         if (seen) cell.classList.add("seen");
         else cell.classList.add("unvisited");
