@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>Lantern House · Wumpus</title>
+  <title>Lantern House</title>
   <style>
     /* System fonts used until explicit font provenance review. */
     /* System fonts used until explicit font provenance review. */
@@ -386,6 +386,10 @@
     /* The same noun tile works in every context; only its surrounding
        category changes. No opacity applied to the artwork itself. */
     .things-card { overflow:visible; }
+    .restart-bar { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+    .restart-bar #test-sound { border:1px solid #ad9b70; background:#272f2a;
+      color:#f5d99b; padding:8px 12px; border-radius:6px; cursor:pointer; }
+    .restart-bar #audio-status { font-size:.78rem; color:#c8c2a8; }
     .things-grid { display:flex; flex-wrap:wrap; gap:9px; align-items:flex-start;
       min-height:78px; padding:4px 2px 8px; }
     .thing-perceived .percept-object { background:#c9e5ef; border-color:#83b3c6; }
@@ -658,25 +662,19 @@
         <span class="platform-sigil right" aria-hidden="true">✣</span>
         <span class="platform-rivet left" aria-hidden="true"></span>
         <span class="platform-rivet right" aria-hidden="true"></span>
-        <h1>Lantern House · Wumpus</h1>
+        <h1>Lantern House</h1>
       </div>
     </header>
 
     <main>
       <div class="play-lane">
-        <section class="board-wrap" aria-label="White house grounds — Wumpus cave rules"><div id="board" role="grid"></div></section>
-        <form class="config" id="config">
-          <label>World size <input id="dimension" type="number" min="7" max="20" value="12" title="World width and height; visible window stays 7 by 7"></label>
-          <label>Arrows <input id="arrows" type="number" min="0" max="9" value="1"></label>
-          <label>Pillars % <input id="bumpers" type="number" min="0" max="35" value="20"></label>
-          <label>Seed <input id="seed" type="text" value="first-cut" spellcheck="false"></label>
-          <fieldset class="seed-mode">
-            <legend>Seed behavior</legend>
-            <label class="check"><input type="radio" name="seed-mode" value="once" checked> Use once</label>
-            <label class="check"><input type="radio" name="seed-mode" id="reuse-seed" value="reuse"> Reuse seed</label>
-          </fieldset>
-          <label class="check"><input id="possible" type="checkbox" checked> guarantee safe gold path</label>
-          <button class="primary" type="submit">New cave</button>
+        <section class="board-wrap" aria-label="Lantern House grounds"><div id="board" role="grid"></div></section>
+        <form class="config restart-bar" id="config">
+          <button class="primary" type="submit">Restart</button>
+          <button type="button" id="test-sound">Test Sound ♪</button>
+          <span id="audio-status" role="status" aria-live="polite">Sound ready</span>
+          <!-- Wumpus defaults remain programmatic pending the world-generator
+               pruning; no obsolete user configuration controls are displayed. -->
         </form>
       </div>
       <aside class="side">
@@ -693,22 +691,7 @@
           <h2>What happens</h2>
           <p id="message" aria-live="assertive">You enter the cave.</p>
         </section>
-        <section class="card wide">
-          <h2>Actions</h2>
-          <div class="audio-check"><button type="button" id="test-sound">Test Sound ♪</button><span id="audio-status" role="status" aria-live="polite">Sound ready</span></div>
-          <div class="compass" aria-label="Face a cardinal direction without walking"><button type="button" data-face="up" title="Face north">N</button><button type="button" data-face="right" title="Face east">E</button><button type="button" data-face="down" title="Face south">S</button><button type="button" data-face="left" title="Face west">W</button></div>
-          <div class="controls">
-            <button class="action arcade rotate-left" data-action="left" aria-label="Rotate counterclockwise"></button>
-            <button class="action arcade forward" data-action="forward" aria-label="Forward"></button>
-            <button class="action back-step" data-action="back" aria-label="Step backward without turning">Back</button>
-            <button class="action arcade rotate-right" data-action="right" aria-label="Rotate clockwise"></button>
-            <span class="control-mark left" aria-hidden="true">↩️</span>
-            <span class="control-mark up" aria-hidden="true">⬆️</span>
-            <span class="control-mark right" aria-hidden="true">↪️</span>
-            <button class="action bow" id="pull-bow">Ready Bow with Shift Key <kbd>Shift</kbd></button>
-            <button class="action context" id="action-state" disabled>Action (N/A)</button>
-          </div>
-        </section>
+
       </aside>
     </main>
   </div>
@@ -907,16 +890,11 @@
       exitCue.pause(); exitCue.currentTime = 0;
       if (fliesFadeTimer) clearInterval(fliesFadeTimer);
       fliesCue.pause(); fliesCue.currentTime = 0; fliesCue.volume = 0; fliesActive = false;
-      const config = {
-        n: Math.max(7, Math.min(20, +document.querySelector("#dimension").value || 12)),
-        arrows: Math.max(0, Math.min(9, +document.querySelector("#arrows").value || 0)),
-        bumpers: Math.max(0, Math.min(35, +document.querySelector("#bumpers").value || 0)),
-        possible: document.querySelector("#possible").checked,
-        seed: seedForNewCave()
-      };
+      // Interim defaults until the deterministic Zork-inspired world replaces
+      // procedural generation. Restart no longer exposes Wumpus settings.
+      const config = {n:12, arrows:1, bumpers:20, possible:true, seed:"lantern-house"};
       try {
         const cave = generateCave(config);
-        seedEditedSinceLastCave = false;
         bowState.held = false; bowState.source = null; bowState.pointerId = null;
         bowCue.pause(); bowCue.currentTime = 0;
         aimingShot = false; shootingFrame = null;
@@ -1427,11 +1405,6 @@
                  (position === cave.map && !game.map)) state = "Pickup";
         else if (position === cave.entry) state = "Climb";
       }
-      const button = document.querySelector("#action-state");
-      if (button) {
-        button.textContent = `Action (${state})`;
-        button.disabled = state === "N/A";
-      }
       return state;
     }
 
@@ -1608,7 +1581,7 @@
       if(arrivals.length && game.moves>0 && game.alive && !game.ended) {
         perceptCue.volume=.34; playSound(perceptCue,"New percept");
       }
-      document.querySelectorAll("[data-action]").forEach(button => button.disabled = game.ended);
+
     }
 
     function entity(className, text = "") {
@@ -1720,52 +1693,9 @@
       // Resting actors stay on the first frame, centered in their tile.
     }, 100);
     document.querySelectorAll('[data-action]:not([data-action="context"])').forEach(button => button.addEventListener("click", () => act(button.dataset.action)));
-    const pullBow = document.querySelector("#pull-bow");
-    const actionButton = document.querySelector("#action-state");
-    function startBow(source, pointerId = null) {
-      bowState.held = true; bowState.source = source; bowState.pointerId = pointerId;
-      aimingShot = true; shootingFrame = 0;
-      bowCue.currentTime = 0; bowCue.play().catch(() => {});
-      render();
-    }
-    function relaxBow() {
-      bowState.held = false; bowState.source = null; bowState.pointerId = null;
-      if (aimingShot) { aimingShot = false; shootingFrame = null; }
-      bowCue.pause(); bowCue.currentTime = 0;
-      render();
-    }
-    pullBow.addEventListener("pointerdown", event => {
-      if (event.button !== 0) return;
-      event.preventDefault(); startBow("sidebar", event.pointerId);
-    });
-    addEventListener("pointermove", event => {
-      if (!bowState.held || bowState.source !== "sidebar" || event.pointerId !== bowState.pointerId) return;
-      const a = pullBow.getBoundingClientRect(), b = actionButton.getBoundingClientRect();
-      const pad = 3; // includes the small band between the two buttons
-      const inside = event.clientX >= Math.min(a.left, b.left) - pad && event.clientX <= Math.max(a.right, b.right) + pad &&
-        event.clientY >= Math.min(a.top, b.top) - pad && event.clientY <= Math.max(a.bottom, b.bottom) + pad;
-      if (!inside) relaxBow();
-    });
-    pullBow.addEventListener("pointercancel", relaxBow);
-    function performShot() {
-      aimingShot = false; shootingFrame = 2;
-      bowState.held = false; bowState.source = null; bowState.pointerId = null;
-      bowCue.pause(); bowCue.currentTime = 0;
-      if (act("shoot", { continueShot: true })) {
-        arrowCue.currentTime = 0; arrowCue.play().catch(() => {});
-      } else { shootingFrame = null; render(); }
-    }
-    let skipActionClick = false;
-    actionButton.addEventListener("pointerup", event => {
-      if (bowState.source !== "sidebar") return;
-      event.preventDefault();
-      skipActionClick = true;
-      contextualAction();
-    });
-    actionButton.addEventListener("click", () => {
-      if (skipActionClick) { skipActionClick = false; return; }
-      contextualAction();
-    });
+    // Bow and action HUD controls were retired. The underlying combat helpers
+    // will be pruned with the Wumpus simulation in a separate world refactor.
+    function performShot() { return false; }
     // Compass facing never moves the hero. Existing turn/forward controls still work.
     function faceCardinal(direction) {
       if (!game || game.ended || locked || !DIRS.includes(direction)) return;
@@ -1776,13 +1706,9 @@
       note(`Facing ${FACING_NAMES[direction]}.`);
       render();
     }
-    document.querySelectorAll("[data-face]").forEach(button =>
-      button.addEventListener("click", () => faceCardinal(button.dataset.face)));
+    // Arrow keys navigate; cardinal facing shortcuts remain available (1-4).
     addEventListener("keydown", event => {
       if (event.target.matches("input, select, textarea")) return;
-      if (event.key === "Shift" && !event.repeat && !game?.ended) {
-        if (!bowState.held) startBow("keyboard");
-      }
       const faceKeys = {"1":"up","2":"right","3":"down","4":"left"};
       if (faceKeys[event.key]) { event.preventDefault(); faceCardinal(faceKeys[event.key]); return; }
       const arrowDirections = {
@@ -1794,32 +1720,20 @@
         act("forward", { moveDirection: arrowDirections[event.key] });
         return;
       }
-      const keymap = {a:"left", d:"right", w:"forward", b:"back", s:"shoot", g:"grab", c:"climb"};
+      const keymap = {a:"left", d:"right", w:"forward", b:"back"};
       if (event.key.toLowerCase() === "n") { newGame(true); return; }
       if (event.key === "Enter") {
         event.preventDefault();
         if (event.repeat) return;
         if (game?.ended) {
           if (game.restartReady) newGame(true);
-        } else if (event.shiftKey) performShot();
-        else contextualAction();
-        return;
-      }
-      if (event.code === "Space" && event.shiftKey) {
-        event.preventDefault(); performShot();
+        }
         return;
       }
       const action = keymap[event.key] || keymap[event.key.toLowerCase()];
       if (action) { event.preventDefault(); act(action); }
     });
-    addEventListener("keyup", event => {
-      if (event.key === "Shift") {
-        if (bowState.source !== "keyboard") return;
-        bowState.held = false; bowState.source = null; bowState.pointerId = null;
-        bowCue.pause(); bowCue.currentTime = 0;
-        if (aimingShot) { aimingShot = false; shootingFrame = null; render(); }
-      }
-    });
+
 
     function startIntroMusic() {
       if (!startCue.paused) return;
