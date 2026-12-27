@@ -1034,7 +1034,7 @@
           rooms:{kitchen:makeIndoorRoom("kitchen"),living:makeIndoorRoom("living"),attic:makeIndoorRoom("attic")},
           roomPositions:{kitchen:29,living:26,attic:40},
           outdoorPosition:cave.entry, outdoorVisited:new Set([cave.entry]),
-          windowState:"ajar",
+          windowOpen:false,
           items:{"pepper-sack":"kitchen","water-bottle":"kitchen","readme":"archived","leaflet":"archived"},
           position: cave.entry, facing: "right", arrows: config.arrows,
           score: 0, gold: false, map: false, wumpusAlive: true, alive: true, ended: false,
@@ -1142,25 +1142,15 @@
           g.region==="attic"?"Descend":"Ascend",
           ()=>switchRegion(game.region==="attic"?"kitchen":"attic"))]},
       {id:"kitchen-window",label:"Window",image:"assets/window-half-open.svg",
-        flavor:g=>g.windowState==="open"
-          ? "The kitchen window is wide open; you can climb through."
-          : "A kitchen window is slightly ajar, offering a glimpse inside.",
-        visible:g=>g.region==="kitchen" || (g.region==="grounds"&&g.position===g.cave.behindHouse),
-        actions:g=>{
-          const open=action("open","Open",state=>{
-            state.windowState="open";note("You push the window wide open.");
-          });
-          const close=action("close","Close",state=>{
-            state.windowState="ajar";note("You draw the window almost shut.");
-          });
-          if(g.region==="kitchen")
-            return g.windowState==="open"
-              ? [action("leave","Leave",()=>switchRegion("grounds")),close]
-              : [open];
-          return g.windowState==="open"
-            ? [action("enter","Enter",()=>switchRegion("kitchen")),close]
-            : [open];
-        }},
+        flavor:g=>g.windowOpen
+          ? "The window stands open. Walk south from outside to enter, or north from inside to leave."
+          : "A closed kitchen window at the back of the house.",
+        visible:g=>g.region==="kitchen" ||
+          (g.region==="grounds"&&g.position===g.cave.behindHouse),
+        actions:g=>g.windowOpen?[]:[action("open","Open",state=>{
+          state.windowOpen=true;
+          note("The window opens. Walk through it to enter the kitchen.");
+        })]},
       {id:"pepper-sack",label:"Sack",image:"assets/pepper-sack.svg",
         flavor:"A brown sack gives off a peppery smell.",
         visible:g=>g.items["pepper-sack"]===g.region,
@@ -1350,6 +1340,30 @@
       const cave=activeCave();
       const next=neighbor(game.position,direction,cave.n);
       game.transient=new Set();
+      // The open window is a passage, not a second Enter/Leave menu.
+      // Outdoors: the south tile is the cottage. Indoors: north from the
+      // window-adjacent kitchen floor tile crosses back to the same clearing.
+      if(game.region==="grounds" && game.position===game.cave.behindHouse && direction==="down") {
+        if(game.windowOpen) {
+          switchRegion("kitchen");
+          game.position=11; // interior floor just south of the window
+          game.roomPositions.kitchen=11;
+          game.moves++;
+          note("You step through the window into the kitchen.");
+        } else {
+          game.transient.add("bump");
+          note("The window is closed. Open it first.");
+          bumpCue.volume=.25;playSound(bumpCue,"Bump");
+        }
+        render();return true;
+      }
+      if(game.region==="kitchen" && game.position===11 && direction==="up" && game.windowOpen) {
+        switchRegion("grounds");
+        game.position=game.cave.behindHouse;
+        game.moves++;
+        note("You step north through the window, behind the house.");
+        render();return true;
+      }
       // Crossing the threshold is graph traversal, not a hidden teleport.
       const exits={
         kitchen:{left:{at:22,to:"living",arrive:26},up:{at:12,to:"attic",arrive:40}},
