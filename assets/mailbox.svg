@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><title>Wooden mailbox</title>
+<path d="M29 33h7v27h-7z" fill="#745238" stroke="#402c21" stroke-width="2"/>
+<path d="M10 21q0-11 12-11h23q9 0 9 11v19H10Z" fill="#a96c40" stroke="#563625" stroke-width="4"/>
+<path d="M11 22h43M44 22v17" stroke="#e0ac6e" stroke-width="3"/>
+<path d="M14 24h24v13H14Z" fill="#6f4b38"/>
+<path d="M43 10v-8h4v21" fill="none" stroke="#d7ac67" stroke-width="4"/>
+<rect x="4" y="40" width="56" height="5" rx="2" fill="#536749"/>
+</svg>

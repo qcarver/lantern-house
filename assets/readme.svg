@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><title>Folded README</title>
+<path d="M13 5h31l9 9v45H13z" fill="#e6d0a0" stroke="#735134" stroke-width="3"/>
+<path d="M44 5v11h9" fill="#c6a679" stroke="#735134" stroke-width="2"/>
+<path d="M20 23h26M20 29h22M20 35h25M20 41h19" stroke="#80674b" stroke-width="2.5"/>
+<text x="32" y="53" fill="#694427" font-size="9" text-anchor="middle" font-family="serif">README</text>
+</svg>

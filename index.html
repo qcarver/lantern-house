@@ -386,6 +386,26 @@
     /* The same noun tile works in every context; only its surrounding
        category changes. No opacity applied to the artwork itself. */
     .things-card { overflow:visible; }
+    .document-backdrop { position:fixed; inset:0; background:#070809c9;
+      display:grid; place-items:center; z-index:50000; padding:12px; }
+    .document-backdrop[hidden] {display:none;}
+    .document-sheet { position:relative; width:min(740px,96vw); max-height:92vh;
+      color:#463322; border:9px solid #97764e; border-radius:12px;
+      background:repeating-linear-gradient(0deg,#e6ce99,#e6ce99 3px,#e8d2a3 4px,#e5ca92 8px);
+      box-shadow:0 16px 80px #000d,inset 0 0 58px #8d582e55;
+      font:1.08rem/1.6 Georgia,serif; }
+    .document-scroll { overflow:auto; max-height:calc(92vh - 18px); padding:34px clamp(20px,5vw,56px); }
+    .document-scroll h2 {font:700 1.9rem Georgia,serif;color:#523923;margin:0 0 18px;}
+    .document-scroll h3 {margin:23px 0 9px;color:#5b3d25;font:700 1.2rem Georgia,serif;}
+    .document-scroll p {margin:0 0 13px;}
+    .document-close {position:absolute;right:10px;top:10px;z-index:3;
+      width:38px;height:38px;border-radius:50%;border:2px solid #74502e;
+      background:#f4dfa9;color:#4b301e;cursor:pointer;font:700 1.5rem Georgia,serif;}
+    .house-landmark {position:absolute;inset:5% 7%;z-index:3;pointer-events:none;}
+    .house-landmark img {width:100%;height:100%;object-fit:contain;filter:none;}
+    .mailbox-landmark {position:absolute;inset:18% 22%;z-index:3;pointer-events:none;}
+    .mailbox-landmark img {width:100%;height:100%;object-fit:contain;filter:none;}
+
     .restart-bar { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
     .restart-bar #test-sound { border:1px solid #ad9b70; background:#272f2a;
       color:#f5d99b; padding:8px 12px; border-radius:6px; cursor:pointer; }
@@ -700,6 +720,16 @@
     </main>
   </div>
 
+  <div class="document-backdrop" id="document-reader" hidden>
+    <article class="document-sheet" role="dialog" aria-modal="true"
+      aria-labelledby="document-title" tabindex="-1">
+      <button class="document-close" id="close-document" type="button" aria-label="Close document">×</button>
+      <div class="document-scroll">
+        <h2 id="document-title">README.md</h2>
+        <div id="document-pages"></div>
+      </div>
+    </article>
+  </div>
   <script src="soundboard.js"></script>
   <script>
   (() => {
@@ -710,6 +740,47 @@
     const FACING_NAMES = { up: "North", right: "East", down: "South", left: "West" };
     const DELTA = { up: [-1, 0], right: [0, 1], down: [1, 0], left: [0, -1] };
     const board = document.querySelector("#board");
+    const documentReader=document.querySelector("#document-reader");
+    const documentPages=document.querySelector("#document-pages");
+    const documentSheet=document.querySelector(".document-sheet");
+    let documentReturnFocus=null;
+    const DOCUMENTS={
+      readme:[
+        {heading:"Welcome to Lantern House",
+          body:"A small house waits in a quiet clearing. Your adventure begins with observation, curiosity, and the things you choose to carry."},
+        {heading:"How to play",
+          body:"Move with arrow keys or click an adjacent square. Nearby things appear as pale-blue glyphs; carried things are manila-yellow; quiet status markers are gray. Hover over a thing to examine it. Click to see available actions. Some actions change what you can do next—Open may reveal Enter, Read, or Take."},
+        {heading:"A note from the builders",
+          body:"Two brothers, an empty room, a box of parts, and no particularly good reason to stop at one door. We write as we play. This README travels with you, and you may drop it when you please."},
+        {heading:"Provenance",
+          body:"Lantern House is an original graphical adventure inspired by classic interactive fiction. Its writing is original; it does not reproduce the copyrighted Zork leaflet. The game is growing through playable experiments, one room at a time."}
+      ]
+    };
+    function showDocument(id) {
+      const pages=DOCUMENTS[id]||[];
+      documentPages.replaceChildren();
+      for(const part of pages) {
+        const heading=document.createElement("h3");heading.textContent=part.heading;
+        const para=document.createElement("p");para.textContent=part.body;
+        documentPages.append(heading,para);
+      }
+      documentReturnFocus=document.activeElement;
+      documentReader.hidden=false;
+      documentReader.querySelector(".document-scroll").scrollTop=0;
+      document.querySelector("#close-document").focus();
+    }
+    function closeDocument() {
+      documentReader.hidden=true;
+      if(documentReturnFocus?.isConnected) documentReturnFocus.focus();
+    }
+    document.querySelector("#close-document").addEventListener("click",closeDocument);
+    documentReader.addEventListener("click",event=>{
+      if(event.target===documentReader)closeDocument();
+    });
+    documentReader.addEventListener("keydown",event=>{
+      if(event.key==="Escape") {event.preventDefault();closeDocument();}
+      if(event.key==="Tab") {event.preventDefault();document.querySelector("#close-document").focus();}
+    });
     const form = document.querySelector("#config");
     const ui = {
       score: document.querySelector("#score"), arrows: document.querySelector("#arrow-count"),
@@ -828,37 +899,27 @@
       return false;
     }
 
-    function generateCave(config) {
-      for (let attempt = 0; attempt < 500; attempt++) {
-        const rng = makeRng(config.seed + ":" + attempt);
-        const count = config.n * config.n;
-        const entry = count - config.n;
-        // The stairs occupy the entry room. Gold is selected only from this
-        // entry-free pool, making stairs and gold mutually exclusive.
-        const behindHouse = entry + 1;
-        const candidates = Array.from({length: count}, (_, i) => i)
-          .filter(i => i !== entry && i !== behindHouse);
-        const take = () => candidates.splice(Math.floor(rng() * candidates.length), 1)[0];
-        const wumpus = take(), gold = take();
-        const blocked = new Set(), pits = new Set();
-        for (let i = 0; i < count; i++) {
-          if (i === entry || i === behindHouse || i === wumpus || i === gold) continue;
-          if (rng() < config.bumpers / 100) blocked.add(i);
-          else if (rng() < .20) pits.add(i);
-        }
-        const cave = {n: config.n, entry, behindHouse, wumpus, gold, blocked, discoveredBlocked: new Set(), pits};
-        cave.map = null;
-        cave.floorVariants = [];
-        for (let y = 0; y < config.n; y++) for (let x = 0; x < config.n; x++) {
-          const used = new Set();
-          if (x > 0) used.add(cave.floorVariants[y * config.n + x - 1]);
-          if (y > 0) used.add(cave.floorVariants[(y - 1) * config.n + x]);
-          const choices = Array.from({length: 15}, (_, i) => i).filter(i => !used.has(i));
-          cave.floorVariants.push(choices[Math.floor(rng() * choices.length)]);
-        }
-        if (!config.possible || safePathExists(cave)) return cave;
+    // A fixed world graph painted as tiles. These coordinates are authored,
+    // not procedural: edges are irregular, with immutable copse outside.
+    function makeGrounds() {
+      const n=13,entry=6*n+6,mailbox=entry+1,house=entry+2;
+      const blocked=new Set();
+      // Uneven clearing perimeter: every tile outside this contour is forest.
+      const left=[4,3,2,2,1,1,1,1,2,2,3,4,5];
+      const right=[7,9,10,11,11,12,12,12,11,11,10,9,7];
+      for(let r=0;r<n;r++)for(let c=0;c<n;c++) {
+        if(c<left[r]||c>right[r]) blocked.add(r*n+c);
       }
-      throw new Error("Could not generate a safe cave. Try fewer walls or a new seed.");
+      // Three contiguous house squares, an impassable roof and a south wall,
+      // with room to walk around either end to reach the back window.
+      const houseCells=new Set([house,house+1,house+2,house-n,house-n+1,house-n+2,house+n,house+n+1,house+n+2]);
+      for(const i of houseCells) blocked.add(i);
+      const behindHouse=4*n+9; // along the north/east side, accessible from clearing
+      blocked.delete(behindHouse);
+      return {n,entry,mailbox,house,houseCells,behindHouse,
+        blocked,discoveredBlocked:new Set(blocked),pits:new Set(),
+        wumpus:-1,gold:-1,map:-1,
+        floorVariants:Array.from({length:n*n},(_,i)=>(i*7+Math.floor(i/n)*3)%15)};
     }
 
     function newGame(playStart = false) {
@@ -870,9 +931,9 @@
       fliesCue.pause(); fliesCue.currentTime = 0; fliesCue.volume = 0; fliesActive = false;
       // Interim defaults until the deterministic Zork-inspired world replaces
       // procedural generation. Restart no longer exposes Wumpus settings.
-      const config = {n:12, arrows:1, bumpers:20, possible:true, seed:"lantern-house"};
+      const config = {n:13, arrows:0, bumpers:0, possible:true, seed:"fixed-grounds"};
       try {
-        const cave = generateCave(config);
+        const cave = makeGrounds();
         bowState.held = false; bowState.source = null; bowState.pointerId = null;
         bowCue.pause(); bowCue.currentTime = 0;
         aimingShot = false; shootingFrame = null;
@@ -881,11 +942,12 @@
         game = {
           moves: 0, config, cave, region:"grounds", kitchen:makeKitchen(),
           outdoorPosition:cave.entry, outdoorVisited:new Set([cave.entry]),
-          windowState:"ajar", items:{"pepper-sack":"kitchen","water-bottle":"kitchen"},
+          windowState:"ajar", mailboxOpen:false,
+          items:{"pepper-sack":"kitchen","water-bottle":"kitchen","readme":"mailbox"},
           position: cave.entry, facing: "right", arrows: config.arrows,
           score: 0, gold: false, map: false, wumpusAlive: true, alive: true, ended: false,
-          visited: new Set([cave.entry]), transient: new Set(), trail: ["Entered the cave."],
-          message: "You enter the cave."
+          visited: new Set([cave.entry]), transient: new Set(), trail: ["West of House."],
+          message: "West of House. A little mailbox waits beside the path."
         };
         render();
         heroFrame = 0;
@@ -897,7 +959,7 @@
 
     // Every room uses the same action vocabulary; availability follows state.
     const ACTION_GLYPHS = Object.freeze({
-      open:"◧",close:"▣",enter:"➜",leave:"↩",take:"✋",drop:"↧",give:"⇢"
+      open:"◧",close:"▣",enter:"➜",leave:"↩",take:"✋",drop:"↧",give:"⇢",read:"▤"
     });
     function action(id, label, effect) {
       return {id, label, glyph:ACTION_GLYPHS[id], run:effect};
@@ -936,16 +998,35 @@
     function transferItem(id,to) {
       const from=game.items[id];
       game.items[id]=to;
-      const labels={"pepper-sack":"sack","water-bottle":"bottle"};
+      const labels={"pepper-sack":"sack","water-bottle":"bottle","readme":"README"};
       note(to==="inventory" ? "You take the "+labels[id]+"." :
         "You put down the "+labels[id]+".");
     }
     const PERCEPT_CATALOG = [
+      {id:"mailbox",label:"Mailbox",image:"assets/mailbox.svg",
+        flavor:g=>g.mailboxOpen?"The mailbox is open. There is a folded README inside."
+          :"A small wooden mailbox, its lid firmly closed.",
+        visible:g=>g.region==="grounds"&&g.position===g.cave.mailbox,
+        actions:g=>g.mailboxOpen
+          ?[action("close","Close",()=>{game.mailboxOpen=false;note("You close the mailbox.");})]
+          :[action("open","Open",()=>{game.mailboxOpen=true;note("Inside the mailbox lies a README.");})]},
+      {id:"readme",label:"README",image:"assets/readme.svg",
+        flavor:"A folded parchment titled README.md.",
+        visible:g=>g.items.readme===g.region||(g.items.readme==="mailbox"&&g.mailboxOpen&&g.region==="grounds"&&g.position===g.cave.mailbox),
+        inventory:g=>g.items.readme==="inventory",
+        actions:g=>{
+          const read=action("read","Read",()=>showDocument("readme"));
+          const take=action("take","Take",()=>transferItem("readme","inventory"));
+          return g.items.readme==="inventory"
+            ?[read,action("drop","Drop",()=>transferItem("readme",game.region))]
+            :[read,take];
+        }},
+
       {id:"kitchen-window",label:"Window",image:"assets/window-half-open.svg",
         flavor:g=>g.windowState==="open"
           ? "The kitchen window is wide open; you can climb through."
           : "A kitchen window is slightly ajar, offering a glimpse inside.",
-        visible:g=>g.region==="kitchen" || g.position===g.cave.behindHouse,
+        visible:g=>g.region==="kitchen" || (g.region==="grounds"&&g.position===g.cave.behindHouse),
         actions:g=>{
           const open=action("open","Open",state=>{
             state.windowState="open";note("You push the window wide open.");
@@ -1069,7 +1150,9 @@
         if(action) button.addEventListener("click",()=>{
           if(game.ended) return;
           action.run(game,item);
-          selectedPerceptId=null;
+          // Contextual continuation: keep the noun selected while its state
+          // changes so Open -> Enter, and Open -> Read, are discoverable.
+          // If the noun moves into a different collection, render will re-home it.
           render();
         });
         menu.append(button);
@@ -1136,221 +1219,52 @@
       setTimeout(() => button.classList.remove("control-press"), 320);
     }
 
-    function act(action, { viaEnter = false, continueShot = false, moveDirection = null } = {}) {
-      if (!game || game.ended || locked || game.moveVisual) return false;
-      if(game.region==="kitchen") return actKitchen(action,moveDirection);
-      animateControl(action);
-      locked = true;
-      let shotFired = false;
-      let moved = action === "left" || action === "right";
-      let retreated = false;
-      game.transient = new Set();
-      game.score -= 1;
-
-      if (action === "left") turn(-1);
-      if (action === "right") turn(1);
-      if (action === "forward" || action === "back") {
-        // A compass movement faces the direction travelled without charging
-        // an extra turn. Back steps opposite the facing without rotating.
-        if (moveDirection && DIRS.includes(moveDirection)) game.facing = moveDirection;
-        const direction = action === "back"
-          ? DIRS[(DIRS.indexOf(game.facing) + 2) % 4]
-          : game.facing;
-        const next = neighbor(game.position, direction, game.cave.n);
-        if (next < 0 || game.cave.blocked.has(next)) {
-          if (next >= 0) game.cave.discoveredBlocked.add(next);
-          bumpCue.currentTime = 0; bumpCue.volume = 0.25; bumpCue.play().catch(() => {});
-          game.transient.add("bump"); note("Bump! A dense copse of trees blocks the way.");
-        } else {
-          const origin = game.position;
-          moved = true;
-          retreated = roomHasStench(origin) && !roomHasStench(next);
-          const oldHero = document.querySelector(".agent");
-          const oldRect = oldHero && oldHero.getBoundingClientRect();
-          game.position = next; game.visited.add(next);
-          note(next === game.cave.behindHouse
-            ? "Behind House. Something about the kitchen wall catches your eye."
-            : "Advanced into the next chamber.");
-          stepCue.volume = 0.8; playSound(stepCue, "Footsteps");
-          if (next === game.cave.wumpus && !game.wumpusAlive && !deadWumpusRoomCuePlayed) {
-            deadWumpusRoomCuePlayed = true;
-            setTimeout(() => {
-              deadWumpusRoomCue.currentTime = 0;
-              deadWumpusRoomCue.play().catch(() => {});
-            }, 825);
-          }
-          // Begin animating at the departure cell, even though the rules
-          // transition to the destination immediately. The moving actor is
-          // rendered at the old screen coordinate and travels into the new one.
-          walkingFrame = 0;
-          walkingFinishing = false;
-          if (oldRect) game.moveVisual = {
-            x: oldRect.left + oldRect.width / 2,
-            y: oldRect.top + oldRect.height / 2,
-            from: origin
-          };
-          const thisGame = game;
-          setTimeout(() => {
-            if (game !== thisGame) return;
-            walkingFrame = null;
-            walkingFinishing = false;
-            game.moveVisual = null;
-            render();
-          }, 850);
-          if (next === game.cave.gold && !game.gold) {
-            goldCue.currentTime = 0;
-            goldCue.play().catch(() => {});
-          }
-          const clearableRooms = Array.from({length: game.cave.n * game.cave.n}, (_, i) => i)
-            .filter(i => !game.cave.blocked.has(i) && !game.cave.pits.has(i));
-          if (!game.cave.map && clearableRooms.every(i => game.visited.has(i))) {
-            game.cave.map = next;
-            note("You have explored every safe chamber. A map is revealed here!");
-          }
-          if (game.cave.pits.has(next)) die("You fell into a bottomless pit.");
-          else if (next === game.cave.wumpus && game.wumpusAlive) {
-            roarCue.currentTime = 0;
-            roarCue.play().catch(() => {});
-            die("The Wumpus devoured you.");
-          }
-        }
-      }
-      if (action === "grab") {
-        if (game.position === game.cave.gold && !game.gold) {
-          game.gold = true; game.score += 1000; note("You seize the gold. Now find the exit!");
-          if (viaEnter) {
-            chingCue.currentTime = 0;
-            chingCue.play().catch(() => {});
-          }
-        } else if (game.position === game.cave.map && !game.map) {
-          game.map = true; game.score += 1500; note("You take the map. It is worth 150% of the gold!");
-          mapCue.volume = 1; mapCue.currentTime = 0; mapCue.play().catch(() => {});
-        } else note("There is nothing here to grab.");
-      }
-      if (action === "shoot") {
-        if (game.arrows < 1) note("The quiver is empty.");
-        else {
-          if (!continueShot) shootingFrame = 0;
-          shotFired = true;
-          game.arrows--; game.score -= 10;
-          let arrow = game.position, hit = false;
-          while (true) {
-            arrow = neighbor(arrow, game.facing, game.cave.n);
-            if (arrow < 0 || game.cave.blocked.has(arrow)) break;
-            if (arrow === game.cave.wumpus && game.wumpusAlive) { hit = true; break; }
-          }
-          if (hit) {
-            game.wumpusAlive = false; game.transient.add("scream"); note("A terrible scream rolls through the cave. The Wumpus is dead.");
-            wumpusDeathCue.currentTime = 0;
-            wumpusDeathCue.play().catch(() => {});
-          } else {
-            note("The arrow clatters into darkness.");
-            if (game.wumpusAlive) {
-              const cue = missCues[Math.floor(Math.random() * missCues.length)];
-              cue.currentTime = 0;
-              cue.play().catch(() => {});
-            }
-          }
-        }
-      }
-      if (action === "climb") {
-        if (game.position !== game.cave.entry) note("There is no exit from this chamber.");
-        else {
-          game.ended = true;
-          const exitCues = [retreatCue, hungerCue, missCues[0]];
-          const cue = game.wumpusAlive
-            ? exitCues[Math.floor(Math.random() * exitCues.length)]
-            : exitCue;
-          playClosingCue(cue);
-          note(game.gold ? `You escape with the gold. Final score: ${game.score}.` : `You leave the cave alive, but without the gold. Final score: ${game.score}.`);
-          if (game.map && !mapCue.paused) {
-            const started = performance.now(), initialVolume = mapCue.volume;
-            mapFadeTimer = setInterval(() => {
-              const fraction = Math.min(1, (performance.now() - started) / 900);
-              mapCue.volume = initialVolume * (1 - fraction);
-              if (fraction >= 1) { clearInterval(mapFadeTimer); mapFadeTimer = null; mapCue.pause(); }
-            }, 40);
-          }
-        }
-      }
-
-      if (moved) game.moves++;
-      const hungerTaunt = moved && game.moves === 21 && game.wumpusAlive && !game.ended;
-      if (hungerTaunt) {
-        hungerCue.currentTime = 0;
-        hungerCue.play().catch(() => {});
-      } else if (retreated && !game.ended && !(game.position === game.cave.gold && !game.gold)) {
-        const caveGame = game, room = game.position, move = game.moves;
-        // Let the stench ambience fade before checking for a quiet moment.
-        setTimeout(() => {
-          if (game !== caveGame || game.ended || !game.wumpusAlive ||
-              game.position !== room || game.moves !== move) return;
-          const cues = [startCue, mapCue, fliesCue, bowCue, arrowCue, bumpCue, goldCue,
-            chingCue, exitCue, hungerCue, retreatCue, roarCue, deathCue, fallCue,
-            deadWumpusRoomCue, wumpusDeathCue, ...missCues];
-          if (cues.some(cue => !cue.paused && !cue.ended)) return;
-          retreatCue.currentTime = 0;
-          retreatCue.play().catch(() => {});
-        }, 1100);
-      }
-      render();
-      setTimeout(() => { locked = false; }, 150);
-      return action === "shoot" ? shotFired : true;
-    }
-
-    function playClosingCue(cue) {
-      const finishedGame = game;
-      const listeners = new AbortController();
-      const finish = () => {
-        listeners.abort();
-        finishedGame.restartReady = true;
-      };
-      for (const event of ["ended", "error"]) {
-        cue.addEventListener(event, finish, { signal: listeners.signal });
-      }
-      cue.currentTime = 0;
-      cue.play().catch(finish);
-    }
-
-    function die(reason) {
-      game.alive = false; game.ended = true; game.score -= 1000; note(`${reason} Final score: ${game.score}.`);
-      if (!mapCue.paused) {
-        if (mapFadeTimer) clearInterval(mapFadeTimer);
-        const started = performance.now(), initialVolume = mapCue.volume;
-        mapFadeTimer = setInterval(() => {
-          const fraction = Math.min(1, (performance.now() - started) / 100);
-          mapCue.volume = initialVolume * (1 - fraction);
-          if (fraction >= 1) { clearInterval(mapFadeTimer); mapFadeTimer = null; mapCue.pause(); mapCue.currentTime = 0; mapCue.volume = 1; }
-        }, 10);
-      }
-      const fell = reason.includes("pit");
-      if (fell) { fallCue.currentTime = 0; fallCue.play().catch(() => {}); }
-      const finishedGame = game;
-      const playDeathSound = () => {
-        if (game === finishedGame) playClosingCue(deathCue);
-      };
-      if (fell) setTimeout(playDeathSound, 500);
-      else playDeathSound();
-    }
-
-    function actKitchen(command,direction) {
+    function act(command, {moveDirection=null}={}) {
+      if(!game || game.ended || locked || game.moveVisual) return false;
       if(command==="left"||command==="right") {
         turn(command==="left"?-1:1);render();return true;
       }
-      if(command==="forward"||command==="back") {
-        if(direction) game.facing=direction;
-        const heading=command==="back"?DIRS[(DIRS.indexOf(game.facing)+2)%4]:game.facing;
-        const next=neighbor(game.position,heading,game.kitchen.n);
-        if(game.kitchen.blocked.has(next)||next<0) note("The kitchen wall blocks the way.");
-        else {
-          game.position=next;game.moves++;
-          note("You move through the kitchen.");
-          stepCue.volume=.8;playSound(stepCue,"Footsteps");
-        }
-      } else note("Try the window or the objects in the Percepts box.");
+      if(command!=="forward"&&command!=="back") return false;
+      if(moveDirection&&DIRS.includes(moveDirection)) game.facing=moveDirection;
+      const direction=command==="back"
+        ?DIRS[(DIRS.indexOf(game.facing)+2)%4]:game.facing;
+      const cave=activeCave();
+      const next=neighbor(game.position,direction,cave.n);
+      game.transient=new Set();
+      if(next<0||cave.blocked.has(next)) {
+        game.transient.add("bump");
+        note(game.region==="grounds"
+          ?"Bump! Dense, unyielding copse bars the way.":"The kitchen wall blocks your way.");
+        bumpCue.volume=.25;playSound(bumpCue,"Bump");
+      } else {
+        const oldHero=document.querySelector(".agent");
+        const oldRect=oldHero&&oldHero.getBoundingClientRect();
+        const previous=game.position;
+        game.position=next;game.visited.add(next);game.moves++;
+        if(game.region==="grounds"&&next===cave.behindHouse)
+          note("Behind the house. A kitchen window catches your eye.");
+        else if(game.region==="grounds"&&next===cave.entry)
+          note("West of House. The clearing opens around you.");
+        else if(game.region==="grounds"&&next===cave.mailbox)
+          note("By the mailbox, beside the white house.");
+        else note(game.region==="grounds"?"You cross the grassy clearing.":"You walk through the kitchen.");
+        stepCue.volume=.8;playSound(stepCue,"Footsteps");
+        walkingFrame=0;walkingFinishing=false;
+        if(oldRect) game.moveVisual={
+          x:oldRect.left+oldRect.width/2,y:oldRect.top+oldRect.height/2,from:previous
+        };
+        if(game.moveVisual) {
+          const movingGame=game;
+          setTimeout(()=>{
+            if(game!==movingGame)return;
+            game.moveVisual=null;walkingFrame=null;walkingFinishing=false;render();
+          },875);
+        } else walkingFrame=null;
+      }
       render();
       return true;
     }
+
     function moveToward(index) {
       if (game.ended || locked) return;
       const n=activeCave().n;
@@ -1402,7 +1316,7 @@
       board.style.gridTemplateRows = `repeat(${VIEW_SIZE}, var(--tile-h))`;
       board.replaceChildren();
       const reveal = game.region==="kitchen" || game.ended || game.map;
-      const breezeHere = percepts().has("breeze");
+      const breezeHere = false;
       // Draw exactly 49 visible cells; all game positions remain world indices.
       for (let viewRow = 0; viewRow < VIEW_SIZE; viewRow++) {
         for (let viewCol = 0; viewCol < VIEW_SIZE; viewCol++) {
@@ -1434,17 +1348,25 @@
         if (cave.blocked.has(i) && (cave.discoveredBlocked.has(i) || game.map)) {
           cell.classList.add("copse");
         }
-        if (i === cave.entry) cell.classList.add("entry");
-        if (i === cave.behindHouse) cell.classList.add("behind-house");
+        if (game.region==="grounds" && i === cave.entry) cell.classList.add("origin");
+        if (game.region==="grounds"&&i === cave.behindHouse) cell.classList.add("behind-house");
         cell.setAttribute("aria-label", cell.classList.contains("discovered") ? `Copse of trees at room ${i + 1}` : `${seen ? "Explored" : "Unknown"} room ${i + 1}`);
         board.append(cell);
 
+        if(game.region==="grounds"&&cave.houseCells.has(i)) {
+          const landmark=entity("house-landmark");
+          const img=new Image();img.src="assets/white-house.svg";img.alt="";
+          landmark.append(img);cell.append(landmark);
+        }
         if (seen && !cave.blocked.has(i)) {
           if (i === game.position && game.alive && !game.ended && roomHasStench(i)) cell.append(stenchCloud());
-          if (game.region==="grounds" && i === cave.entry) {
-            const stairs = entity("stairs");
-            const img = new Image(); img.src = "assets/entry.svg"; img.alt = "";
-            stairs.append(img); cell.append(stairs);
+          if(game.region==="grounds"&&cave.houseCells.has(i)) {
+            // House squares remain solid even when only their top is rendered.
+          }
+          if(game.region==="grounds"&&i===cave.mailbox) {
+            const mark=entity("mailbox-landmark");
+            const img=new Image();img.src="assets/mailbox.svg";img.alt="";
+            mark.append(img);cell.append(mark);
           }
           if (game.region==="grounds" && cave.pits.has(i)) {
             const pit = entity("pit");
@@ -1516,7 +1438,7 @@
       ui.things.replaceChildren();
       actionState();
       const currentPercepts = percepts();
-      const stenchActive = currentPercepts.has("stench") && game.alive && !game.ended;
+      const stenchActive = false;
       if (stenchActive && !fliesActive) {
         fliesActive = true;
         if (fliesFadeTimer) clearInterval(fliesFadeTimer);
@@ -1750,7 +1672,6 @@
         console.error("Lantern House audio test failed:", error);
       }
     });
-    scheduleGoldTwinkle();
     newGame();
   })();
   </script>
