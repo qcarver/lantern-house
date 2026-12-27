@@ -383,6 +383,31 @@
       box-shadow:0 7px 18px #0009; opacity:0; visibility:hidden; pointer-events:none; }
     .percept-object:hover::after,.percept-object:focus-visible::after { opacity:1;visibility:visible; }
     .percept-glyph { font-size:2.1rem; line-height:1.3; }
+    .percept-wrap { position: relative; width: 68px; flex: 0 0 68px; }
+    .percept-object { width: 68px; height: 70px; }
+    .percept-object[aria-expanded="true"] { border-color:#ecc66b; background:#3d4530; }
+    .percept-arrival { animation: percept-triple-blink 900ms steps(1,end) both; }
+    @keyframes percept-triple-blink {
+      0%, 22%, 43%, 64%, 85%, 100% { filter:brightness(1); }
+      11%, 33%, 54%, 75% { filter:brightness(2.8) drop-shadow(0 0 8px #f6d77d); }
+    }
+    .percept-action-menu { position:absolute; left:calc(100% + 4px); top:50%;
+      transform:translateY(-50%); z-index:200; display:grid; grid-template-rows:repeat(3, 56px);
+      gap:3px; padding:3px; border:2px solid #e49b46; border-radius:7px;
+      background:#39251c; box-shadow:0 8px 25px #000b; }
+    .percept-action-menu::before { content:""; position:absolute; width:6px; height:12px;
+      top:calc(50% - 6px); left:-8px; background:#cf8134; }
+    .percept-action { width:58px; height:56px; display:grid; align-content:center; justify-items:center;
+      padding:3px; gap:1px; border:1px solid #c86937; border-radius:4px;
+      color:#ffdbab; background:linear-gradient(#62402a,#321b17);
+      cursor:pointer; }
+    .percept-action:hover:not(:disabled),.percept-action:focus-visible { border-color:#ffdb7a;
+      background:#7b3e24; }
+    .percept-action .action-glyph { font-size:1.4rem; line-height:1; }
+    .percept-action .action-label { font:600 .59rem/1 Georgia,serif; }
+    .percept-action:disabled { color:#b9977e; opacity:.65; cursor:default; }
+    .percept-action-menu[hidden] { display:none; }
+    @media (prefers-reduced-motion: reduce) { .percept-arrival { animation:none; } }
 
     .controls { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center; gap: 7px; }
     .action { min-height: 44px; font: 700 1rem/1 "Alegreya", Georgia, serif; }
@@ -563,11 +588,6 @@
     .fog { inset: 0; clip-path: none; background: #253a35; filter: none; }
     .seen .fog, .wall.discovered .fog { opacity: 0; }
     .wall .fog { opacity: .12; pointer-events: none; }
-    .cell.behind-house.seen::after {
-      content:"Behind House";position:absolute;z-index:3;left:2px;bottom:2px;
-      font:600 .57rem Georgia,serif;color:#fff7c9;background:#284733dd;
-      padding:3px 4px;border-radius:3px;pointer-events:none;
-    }
     .cell.entry::after {
       content: ""; position: absolute; z-index: 2; top: 1%; right: 1%;
       width: 49%; height: 48%; pointer-events: none;
@@ -641,7 +661,7 @@
           </div>
         </section>
         <section class="card">
-          <h2>Percepts <small id="location-name" class="location-name"></small></h2>
+          <h2>Percepts</h2>
           <div id="percepts" class="percepts" aria-live="polite"></div>
         </section>
         <section class="card wide">
@@ -687,6 +707,8 @@
     };
 
     let game;
+    let selectedPerceptId = null;
+    let lastVisiblePercepts = new Set();
     let locked = false;
     let heroFrame = 0;
     let heroFrameStep = 1;
@@ -714,6 +736,7 @@
     }
     const goldCue = cue("gold");
     const stepCue = cue("step");
+    const perceptCue = cue("percept");
     const deathCue = cue("dead");
     const fallCue = cue("fall");
     const bumpCue = cue("bump");
@@ -872,6 +895,7 @@
         bowCue.pause(); bowCue.currentTime = 0;
         aimingShot = false; shootingFrame = null;
         walkingFrame = null; walkingFinishing = false;
+        lastVisiblePercepts=new Set(); selectedPerceptId=null;
         game = {
           moves: 0, config, cave, position: cave.entry, facing: "right", arrows: config.arrows,
           score: 0, gold: false, map: false, wumpusAlive: true, alive: true, ended: false,
@@ -891,7 +915,10 @@
     const PERCEPT_CATALOG = [
       {id:"half-open-window",label:"Window",image:"assets/window-half-open.svg",
         flavor:"A kitchen window stands slightly ajar, offering a glimpse inside.",
-        visible:g=>g.position===g.cave.behindHouse},
+        visible:g=>g.position===g.cave.behindHouse,
+        actions:[{id:"examine",glyph:"⌕",label:"Examine",run:(g,item)=>{
+          note(item.flavor); ui.message.textContent=g.message;
+        }}]},
       {id:"glitter",label:"Glitter",glyph:"✦",flavor:"Something catches the light.",
         visible:g=>percepts().has("glitter")},
       {id:"breeze",label:"Breeze",glyph:"≈",flavor:"A faint draft brushes past you.",
@@ -906,12 +933,21 @@
     function visiblePerceptObjects() {
       return PERCEPT_CATALOG.filter(item=>item.visible(game));
     }
-    function renderPerceptObject(item) {
-      const tile=document.createElement("span");
-      tile.className="percept-object";tile.tabIndex=0;tile.dataset.perceptId=item.id;
-      tile.dataset.flavor=item.flavor;tile.title=item.flavor;
-      tile.setAttribute("role","img");
-      tile.setAttribute("aria-label",item.label+": "+item.flavor);
+    // Universal noun + verb menu. Unused slots are explicit null-set glyphs.
+    // Actions belong to percept definitions; the widget doesn't know their type.
+    const ACTION_SLOTS = 3;
+    function renderPerceptObject(item, isNew) {
+      const wrapper=document.createElement("div");
+      wrapper.className="percept-wrap";
+      wrapper.dataset.perceptId=item.id;
+      const tile=document.createElement("button");
+      tile.type="button";
+      tile.className="percept-object";
+      if(isNew) tile.classList.add("percept-arrival");
+      tile.dataset.flavor=item.flavor;
+      tile.setAttribute("aria-label",item.label+": "+item.flavor+". Show actions.");
+      tile.setAttribute("aria-expanded",String(selectedPerceptId===item.id));
+      tile.setAttribute("aria-haspopup","menu");
       if(item.image) {
         const img=document.createElement("img");img.src=item.image;img.alt="";tile.append(img);
       } else {
@@ -920,8 +956,58 @@
       }
       const label=document.createElement("span");
       label.className="percept-label";label.textContent=item.label;tile.append(label);
-      return tile;
+      tile.addEventListener("click",()=>{
+        selectedPerceptId=selectedPerceptId===item.id?null:item.id;
+        refreshPerceptMenu();
+      });
+      wrapper.append(tile);
+
+      const menu=document.createElement("div");
+      menu.className="percept-action-menu";
+      menu.setAttribute("role","menu");
+      menu.setAttribute("aria-label",item.label+" actions");
+      menu.hidden=selectedPerceptId!==item.id;
+      const actions=item.actions||[];
+      for(let i=0;i<Math.max(ACTION_SLOTS,actions.length);i++) {
+        const action=actions[i];
+        const button=document.createElement("button");
+        button.type="button";button.className="percept-action";
+        button.setAttribute("role","menuitem");
+        button.disabled=!action;
+        button.title=action?action.label:"No action";
+        const glyph=document.createElement("span");glyph.className="action-glyph";
+        glyph.textContent=action?action.glyph:"∅";
+        const caption=document.createElement("span");caption.className="action-label";
+        caption.textContent=action?action.label:"N/A";
+        button.append(glyph,caption);
+        if(action) button.addEventListener("click",()=>{
+          if(game.ended) return;
+          action.run(game,item);
+          selectedPerceptId=null;
+          refreshPerceptMenu();
+        });
+        menu.append(button);
+      }
+      wrapper.append(menu);
+      return wrapper;
     }
+
+    function refreshPerceptMenu() {
+      for(const wrapper of ui.percepts.querySelectorAll(".percept-wrap")) {
+        const open=wrapper.dataset.perceptId===selectedPerceptId;
+        wrapper.querySelector(".percept-object").setAttribute("aria-expanded",String(open));
+        wrapper.querySelector(".percept-action-menu").hidden=!open;
+      }
+    }
+    document.addEventListener("click",event=>{
+      if(event.target.closest(".percept-wrap")) return;
+      if(selectedPerceptId!==null) { selectedPerceptId=null;refreshPerceptMenu(); }
+    });
+    document.addEventListener("keydown",event=>{
+      if(event.key==="Escape" && selectedPerceptId!==null) {
+        selectedPerceptId=null;refreshPerceptMenu();
+      }
+    });
 
     function percepts() {
       const result = new Set(game.transient);
@@ -1352,12 +1438,17 @@
         }, 30);
       }
       ui.percepts.classList.add("percept-objects");
-      document.querySelector("#location-name").textContent =
-        game.position === cave.behindHouse ? "— Behind House" :
-        game.position === cave.entry ? "— White House Grounds" : "— Grounds";
       const visibleObjects = visiblePerceptObjects();
+      const visibleIds=new Set(visibleObjects.map(item=>item.id));
+      const arrivals=visibleObjects.filter(item=>!lastVisiblePercepts.has(item.id));
+      if(!visibleIds.has(selectedPerceptId)) selectedPerceptId=null;
       if (!visibleObjects.length) ui.percepts.append(chip("Nothing unusual", ""));
-      for (const item of visibleObjects) ui.percepts.append(renderPerceptObject(item));
+      for (const item of visibleObjects) ui.percepts.append(renderPerceptObject(
+        item, arrivals.some(arrival=>arrival.id===item.id)));
+      lastVisiblePercepts=visibleIds;
+      if(arrivals.length && game.moves>0 && game.alive && !game.ended) {
+        perceptCue.volume=.34; playSound(perceptCue,"New percept");
+      }
       document.querySelectorAll("[data-action]").forEach(button => button.disabled = game.ended);
     }
 
