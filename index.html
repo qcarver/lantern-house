@@ -390,8 +390,12 @@
     .restart-bar #test-sound { border:1px solid #ad9b70; background:#272f2a;
       color:#f5d99b; padding:8px 12px; border-radius:6px; cursor:pointer; }
     .restart-bar #audio-status { font-size:.78rem; color:#c8c2a8; }
-    .things-grid { display:flex; flex-wrap:wrap; gap:9px; align-items:flex-start;
+    .things-grid { display:flex; flex-direction:column; gap:9px; align-items:stretch;
       min-height:78px; padding:4px 2px 8px; }
+    /* Each category starts on its own row; items within a category may wrap. */
+    .things-category { display:flex; flex-wrap:wrap; width:100%; gap:9px;
+      align-items:flex-start; }
+    .things-category:empty { display:none; }
     .thing-perceived .percept-object { background:#c9e5ef; border-color:#83b3c6; }
     .thing-carried .percept-object { background:#eed79d; border-color:#c69b57; }
     .thing-inert .percept-object { background:#a7a9ad; border-color:#75787d; cursor:help; }
@@ -1547,10 +1551,19 @@
       if(!allIds.has(selectedPerceptId)) selectedPerceptId=null;
       // Order determines the visual grouping, with natural wrapping rather than
       // category-specific grids. Percepts first, carried second, inert last.
-      for(const item of visibleObjects) ui.things.append(renderPerceptObject(
-        item,arrivals.some(arrival=>arrival.id===item.id),"perceived"));
-      for(const item of carriedObjects) ui.things.append(renderPerceptObject(item,false,"carried"));
-      for(const item of inertObjects) ui.things.append(renderPerceptObject(item,false,"inert"));
+      // Independent, unlabeled rows only exist when they contain nouns. The
+      // first visible row is inventory whenever there are no percepts.
+      for(const [category,items] of [
+        ["perceived",visibleObjects],["carried",carriedObjects],["inert",inertObjects]
+      ]) {
+        if(!items.length) continue;
+        const row=document.createElement("div");
+        row.className="things-category";
+        row.dataset.category=category;
+        for(const item of items) row.append(renderPerceptObject(
+          item,category==="perceived"&&arrivals.some(arrival=>arrival.id===item.id),category));
+        ui.things.append(row);
+      }
       lastVisiblePercepts=visibleIds;
       if(arrivals.length && game.moves>0 && game.alive && !game.ended) {
         perceptCue.volume=.34; playSound(perceptCue,"New percept");

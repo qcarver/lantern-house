@@ -13,3 +13,7 @@ The category is a property of the *view placement*, not the thing's identity: a 
 The old Expedition panel has been visually consolidated; Wumpus-only HUD bindings remain hidden until the separately agreed Wumpus pruning removes their dependencies. Old arcade and procedural features are not yet removed as part of this UI-only experiment.
 
 Implementation notes: one `#things` flex-wrap grid, `renderPerceptObject(item,newlySeen,category)`, and stateless badge derivation. Recheck menu overlaps at narrow widths in a real browser.
+
+# Things categories: independent flow rows
+
+Perceived nouns, carried nouns, and inert/muted nouns now each start on a fresh visual line. Within each category, tile-sized glyphs wrap into additional lines when necessary. Entirely empty categories take up **no vertical space**: when no percepts are visible, inventory starts the panel if populated; otherwise the inert glyphs start it. No headings or placeholder boxes were added. Existing distinct pale-blue, manila-yellow, and muted-gray tile backgrounds are unchanged, and icons remain fully colored. The noun renderer and menu behavior are shared across the three categories.
