@@ -909,6 +909,7 @@
     const goldCue = cue("gold");
     const stepCue = cue("step");
     const perceptCue = cue("percept");
+    const passageRevealedCue = cue("passage-revealed");
     const deathCue = cue("dead");
     const fallCue = cue("fall");
     const bumpCue = cue("bump");
@@ -1034,7 +1035,7 @@
           rooms:{kitchen:makeIndoorRoom("kitchen"),living:makeIndoorRoom("living"),attic:makeIndoorRoom("attic")},
           roomPositions:{kitchen:29,living:26,attic:40},
           outdoorPosition:cave.entry, outdoorVisited:new Set([cave.entry]),
-          windowOpen:false,
+          windowOpen:false, revealedPassages:new Set(),
           items:{"pepper-sack":"kitchen","water-bottle":"kitchen","readme":"archived","leaflet":"archived"},
           position: cave.entry, facing: "right", arrows: config.arrows,
           score: 0, gold: false, map: false, wumpusAlive: true, alive: true, ended: false,
@@ -1096,6 +1097,16 @@
       game.moveVisual=null;walkingFrame=null;
       selectedPerceptId=null;lastVisiblePercepts=new Set();lastPerceptSignatures=new Map();
     }
+    // Shared audio event for a genuinely newly accessible route.
+    // Call when an action first exposes a path, NOT on every traversal.
+    // Future rug/trapdoor discovery uses the same event.
+    function revealPassage(id) {
+      if(game.revealedPassages.has(id))return false;
+      game.revealedPassages.add(id);
+      passageRevealedCue.volume=.8;
+      playSound(passageRevealedCue,"Passage revealed");
+      return true;
+    }
     function transferItem(id,to) {
       const from=game.items[id];
       game.items[id]=to;
@@ -1149,6 +1160,7 @@
           (g.region==="grounds"&&g.position===g.cave.behindHouse),
         actions:g=>g.windowOpen?[]:[action("open","Open",state=>{
           state.windowOpen=true;
+          revealPassage("kitchen-window");
           note("The window opens. Walk through it to enter the kitchen.");
         })]},
       {id:"pepper-sack",label:"Sack",image:"assets/pepper-sack.svg",

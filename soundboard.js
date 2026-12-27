@@ -10,6 +10,7 @@
   const presets = {
     test: [700, 0.75, "chime"], step: [140, 0.14, "thud"],
     percept: [970, 0.12, "chime"],
+    "passage-revealed": [135, 1.2, "creak"],
     gold: [784, 0.24, "chime"], dead: [165, 0.9, "fall"],
     fall: [260, 0.45, "fall"], bump: [110, 0.13, "thud"],
     start: [392, 0.64, "chime"], willhelm: [520, 0.72, "fall"],
@@ -46,11 +47,23 @@
       const hz = shape === "fall" ? freq * (1.4 - progress * .9)
         : shape === "rise" ? freq * (.5 + progress * 1.2)
         : shape === "wobble" ? freq * (1 + .12 * Math.sin(26 * t)) : freq;
-      const sine = Math.sin(2 * Math.PI * hz * t);
-      const envelope = shape === "buzz" ? .55 : shape === "thud"
+      // A slow wooden hinge groan: stick-slip friction, wavering harmonics,
+      // and a short woody thunk as the passage finally gives way.
+      const creep = shape === "creak"
+        ? (freq * (0.68 + 0.31 * progress
+          + 0.16 * Math.sin(2 * Math.PI * (2.1 * t + 0.9 * t * t))
+          + 0.045 * Math.sin(2 * Math.PI * 13 * t))) : hz;
+      const sine = Math.sin(2 * Math.PI * creep * t);
+      const envelope = shape === "creak"
+        ? Math.pow(Math.sin(Math.PI * progress), .55) * (0.75 + 0.25 * Math.sin(24 * t) ** 2)
+        : shape === "buzz" ? .55 : shape === "thud"
         ? Math.pow(1 - progress, 5) : Math.pow(1 - progress, 2);
       const attack = Math.min(1, t * 110);
-      const sample = (shape === "thud" ? sine * .45 + noise * .32
+      const sample = (shape === "creak"
+        ? (sine * .28 + Math.sin(2 * Math.PI * 2.4 * creep * t) * .14
+          + noise * (.09 + .15 * Math.sin(31 * t) ** 2)
+          + (progress > .89 ? noise * .2 * (1 - progress) / .11 : 0))
+        : shape === "thud" ? sine * .45 + noise * .32
         : shape === "buzz" ? sine * .16 + noise * .12
         : shape === "wobble" ? sine * .58 + noise * .16
         : sine * .55 + .12 * Math.sin(2 * Math.PI * hz * 1.5 * t));
