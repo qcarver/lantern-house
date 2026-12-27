@@ -540,8 +540,8 @@
       background: #6b915c url("assets/white-house-grass.svg") center / cover no-repeat;
     }
     .cell.wall.discovered::before {
-      background: #d7d3bd repeating-linear-gradient(0deg,#e4e1d2 0 13px,#a5a69c 13px 15px);
-      box-shadow: inset 0 0 0 7px #f9f6e6, inset 0 0 0 10px #8e9693;
+      background: #668653 url("assets/copse.svg") center / contain no-repeat;
+      box-shadow: inset 0 0 0 1px #567347;
     }
     .cell.wall:not(.discovered)::before { filter: brightness(.2); }
     .cell.unvisited::before { filter: brightness(.24) saturate(.4); }
@@ -564,6 +564,8 @@
     .stairs img { width: 42%; height: 45%; position: absolute; left: 7%; bottom: 2%; }
     .pit img { border-radius: 50%; width: 65%; height: 65%; margin: 17%; }
     .controls + .compass { margin-top: 10px; }
+    .controls .back-step { grid-column: 1 / 4; grid-row: 3; min-height: 38px; }
+    .cell.copse.discovered::after { pointer-events: none; }
     .compass { display:flex; gap:8px; margin: 0 0 12px; }
     .compass button { flex: 1; color: #f2e8c9; border: 1px solid #917e59; background: #314b40; border-radius:5px; padding: 8px 3px; cursor:pointer; font-weight:bold; }
     .compass button:hover, .compass button:focus-visible { background:#557b65; }
@@ -628,6 +630,7 @@
           <div class="controls">
             <button class="action arcade rotate-left" data-action="left" aria-label="Rotate counterclockwise"></button>
             <button class="action arcade forward" data-action="forward" aria-label="Forward"></button>
+            <button class="action back-step" data-action="back" aria-label="Step backward without turning">Back</button>
             <button class="action arcade rotate-right" data-action="right" aria-label="Rotate clockwise"></button>
             <span class="control-mark left" aria-hidden="true">↩️</span>
             <span class="control-mark up" aria-hidden="true">⬆️</span>
@@ -882,7 +885,7 @@
       setTimeout(() => button.classList.remove("control-press"), 320);
     }
 
-    function act(action, { viaEnter = false, continueShot = false } = {}) {
+    function act(action, { viaEnter = false, continueShot = false, moveDirection = null } = {}) {
       if (!game || game.ended || locked || game.moveVisual) return false;
       animateControl(action);
       locked = true;
@@ -894,12 +897,18 @@
 
       if (action === "left") turn(-1);
       if (action === "right") turn(1);
-      if (action === "forward") {
-        const next = neighbor(game.position, game.facing, game.cave.n);
+      if (action === "forward" || action === "back") {
+        // A compass movement faces the direction travelled without charging
+        // an extra turn. Back steps opposite the facing without rotating.
+        if (moveDirection && DIRS.includes(moveDirection)) game.facing = moveDirection;
+        const direction = action === "back"
+          ? DIRS[(DIRS.indexOf(game.facing) + 2) % 4]
+          : game.facing;
+        const next = neighbor(game.position, direction, game.cave.n);
         if (next < 0 || game.cave.blocked.has(next)) {
           if (next >= 0) game.cave.discoveredBlocked.add(next);
           bumpCue.currentTime = 0; bumpCue.volume = 0.25; bumpCue.play().catch(() => {});
-          game.transient.add("bump"); note("Bump! A whitewashed wall blocks the way.");
+          game.transient.add("bump"); note("Bump! A dense copse of trees blocks the way.");
         } else {
           const origin = game.position;
           moved = true;
@@ -1074,10 +1083,7 @@
       const tr = Math.floor(index / game.cave.n), tc = index % game.cave.n;
       if (Math.abs(row - tr) + Math.abs(col - tc) !== 1) { note("Choose an adjacent chamber."); render(); return; }
       const desired = tr < row ? "up" : tr > row ? "down" : tc < col ? "left" : "right";
-      const current = DIRS.indexOf(game.facing), target = DIRS.indexOf(desired);
-      let diff = (target - current + 4) % 4;
-      const sequence = diff === 0 ? ["forward"] : diff === 1 ? ["right", "forward"] : diff === 3 ? ["left", "forward"] : ["right", "right", "forward"];
-      runSequence(sequence);
+      act("forward", { moveDirection: desired });
     }
 
     function runSequence(actions) {
@@ -1143,10 +1149,10 @@
           if (cave.discoveredBlocked.has(i) || game.map) cell.classList.add("discovered");
         }
         if (cave.blocked.has(i) && (cave.discoveredBlocked.has(i) || game.map)) {
-          cell.classList.add("white-wall");
+          cell.classList.add("copse");
         }
         if (i === cave.entry) cell.classList.add("entry");
-        cell.setAttribute("aria-label", cell.classList.contains("discovered") ? `Wall at room ${i + 1}` : `${seen ? "Explored" : "Unknown"} room ${i + 1}`);
+        cell.setAttribute("aria-label", cell.classList.contains("discovered") ? `Copse of trees at room ${i + 1}` : `${seen ? "Explored" : "Unknown"} room ${i + 1}`);
         board.append(cell);
 
         if (seen && !cave.blocked.has(i)) {
@@ -1432,7 +1438,16 @@
       }
       const faceKeys = {"1":"up","2":"right","3":"down","4":"left"};
       if (faceKeys[event.key]) { event.preventDefault(); faceCardinal(faceKeys[event.key]); return; }
-      const keymap = {ArrowLeft:"left", a:"left", ArrowRight:"right", d:"right", ArrowUp:"forward", w:"forward", s:"shoot", g:"grab", c:"climb"};
+      const arrowDirections = {
+        ArrowUp: "up", ArrowRight: "right",
+        ArrowDown: "down", ArrowLeft: "left"
+      };
+      if (arrowDirections[event.key]) {
+        event.preventDefault();
+        act("forward", { moveDirection: arrowDirections[event.key] });
+        return;
+      }
+      const keymap = {a:"left", d:"right", w:"forward", b:"back", s:"shoot", g:"grab", c:"climb"};
       if (event.key.toLowerCase() === "n") { newGame(true); return; }
       if (event.key === "Enter") {
         event.preventDefault();
