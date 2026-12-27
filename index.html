@@ -563,6 +563,9 @@
     .stairs { inset: 12% 12% 12%; }
     .stairs img { width: 42%; height: 45%; position: absolute; left: 7%; bottom: 2%; }
     .pit img { border-radius: 50%; width: 65%; height: 65%; margin: 17%; }
+    .audio-check { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+    #test-sound { border: 1px solid #8f8059; color: #f4e6c1; background: #385346; padding: 6px 12px; border-radius: 5px; cursor: pointer; }
+    #audio-status { font-size: .84rem; color: #c4b896; }
     .controls + .compass { margin-top: 10px; }
     .controls .back-step { grid-column: 1 / 4; grid-row: 3; min-height: 38px; }
     .cell.copse.discovered::after { pointer-events: none; }
@@ -626,6 +629,7 @@
         </section>
         <section class="card wide">
           <h2>Actions</h2>
+          <div class="audio-check"><button type="button" id="test-sound">Test Sound ♪</button><span id="audio-status" role="status" aria-live="polite">Sound ready</span></div>
           <div class="compass" aria-label="Face a cardinal direction without walking"><button type="button" data-face="up" title="Face north">N</button><button type="button" data-face="right" title="Face east">E</button><button type="button" data-face="down" title="Face south">S</button><button type="button" data-face="left" title="Face west">W</button></div>
           <div class="controls">
             <button class="action arcade rotate-left" data-action="left" aria-label="Rotate counterclockwise"></button>
@@ -676,7 +680,19 @@
     // audio file without changing game actions or their timing.
     const soundboard = window.LanternSoundboard;
     const cue = name => soundboard.cue(name);
+    const audioStatus = document.querySelector("#audio-status");
+    function playSound(sound, name = "Sound") {
+      sound.currentTime = 0;
+      const attempt = sound.play();
+      if (attempt && typeof attempt.catch === "function") {
+        attempt.catch(error => {
+          audioStatus.textContent = name + " blocked: " + (error?.name || "playback error");
+          console.warn("Lantern House audio:", name, error);
+        });
+      }
+    }
     const goldCue = cue("gold");
+    const stepCue = cue("step");
     const deathCue = cue("dead");
     const fallCue = cue("fall");
     const bumpCue = cue("bump");
@@ -916,6 +932,7 @@
           const oldHero = document.querySelector(".agent");
           const oldRect = oldHero && oldHero.getBoundingClientRect();
           game.position = next; game.visited.add(next); note("Advanced into the next chamber.");
+          stepCue.volume = 0.8; playSound(stepCue, "Footsteps");
           if (next === game.cave.wumpus && !game.wumpusAlive && !deadWumpusRoomCuePlayed) {
             deadWumpusRoomCuePlayed = true;
             setTimeout(() => {
@@ -1490,6 +1507,18 @@
         addEventListener("keydown", startIntroMusic, { once: true });
       });
     }
+    document.querySelector("#test-sound").addEventListener("click", async () => {
+      const test = cue("test");
+      test.volume = 1;
+      audioStatus.textContent = "Playing test tone…";
+      try {
+        await test.play();
+        audioStatus.textContent = "Sound playing ✓";
+      } catch (error) {
+        audioStatus.textContent = "Audio blocked: " + (error?.name || error?.message || "unknown");
+        console.error("Lantern House audio test failed:", error);
+      }
+    });
     scheduleGoldTwinkle();
     newGame();
   })();

@@ -8,6 +8,7 @@
   "use strict";
   const sources = Object.create(null); // e.g. sources.gold = "audio/gold.ogg";
   const presets = {
+    test: [700, 0.75, "chime"], step: [140, 0.14, "thud"],
     gold: [784, 0.24, "chime"], dead: [165, 0.9, "fall"],
     fall: [260, 0.45, "fall"], bump: [110, 0.13, "thud"],
     start: [392, 0.64, "chime"], willhelm: [520, 0.72, "fall"],
