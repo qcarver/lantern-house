@@ -1193,8 +1193,8 @@
           if (isShooting) sprite.classList.add("shooting");
           if (isWalking) sprite.classList.add("walking");
           const directionRow = {up: 0, right: 1, down: 2, left: 3}[game.facing];
-          const animationTick = isShooting ? shootingFrame : isWalking ? walkingFrame : heroFrame;
-          const frameIndex = isShooting ? 2 : isWalking ? Math.floor(animationTick / 2) % 4 : Math.floor(animationTick / 4) % 4;
+          const animationTick = isShooting ? shootingFrame : isWalking ? walkingFrame : 0;
+          const frameIndex = isShooting ? 2 : isWalking ? Math.floor(animationTick / 2) % 4 : 0;
           sprite.style.backgroundImage = 'url("assets/hero-nesw.svg")';
           sprite.style.backgroundSize = "400% 400%";
           sprite.style.backgroundRepeat = "no-repeat";
@@ -1330,6 +1330,13 @@
     }
 
     form.addEventListener("submit", event => { event.preventDefault(); newGame(true); });
+    // The four-column NESW atlas has discrete cells, not a horizontal filmstrip.
+    // Never animate background-position continuously: that slides the entire hero.
+    function setHeroAtlasFrame(sprite, frame) {
+      if (!sprite) return;
+      const row = {up: 0, right: 1, down: 2, left: 3}[game.facing];
+      sprite.style.backgroundPosition = `${frame / 3 * 100}% ${row / 3 * 100}%`;
+    }
     setInterval(() => {
       if (!game || !game.alive || game.ended) return;
       if (shootingFrame !== null) {
@@ -1337,7 +1344,7 @@
         if (shootingFrame < 5) shootingFrame++;
         else { shootingFrame = null; render(); return; }
         const sprite = document.querySelector(".agent .amazon-sprite");
-        if (sprite) sprite.style.backgroundPosition = `${shootingFrame / 5 * 100}% 0`;
+        setHeroAtlasFrame(sprite, 2);
         return;
       }
       if (walkingFrame !== null) {
@@ -1358,14 +1365,10 @@
           return;
         }
         const sprite = document.querySelector(".agent .amazon-sprite.walking");
-        if (sprite) sprite.style.backgroundPosition = `${walkingFrame / 7 * 100}% 0`;
+        setHeroAtlasFrame(sprite, Math.floor(walkingFrame / 2) % 4);
         return;
       }
-      heroFrame += heroFrameStep;
-      if (heroFrame >= 15) { heroFrame = 15; heroFrameStep = -1; }
-      else if (heroFrame <= 0) { heroFrame = 0; heroFrameStep = 1; }
-      const sprite = document.querySelector(".agent .amazon-sprite");
-      if (sprite) sprite.style.backgroundPosition = `${heroFrame / 15 * 100}% 0`;
+      // Resting actors stay on the first frame, centered in their tile.
     }, 100);
     document.querySelectorAll('[data-action]:not([data-action="context"])').forEach(button => button.addEventListener("click", () => act(button.dataset.action)));
     const pullBow = document.querySelector("#pull-bow");
