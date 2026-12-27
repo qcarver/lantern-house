@@ -383,6 +383,16 @@
       box-shadow:0 7px 18px #0009; opacity:0; visibility:hidden; pointer-events:none; }
     .percept-object:hover::after,.percept-object:focus-visible::after { opacity:1;visibility:visible; }
     .percept-glyph { font-size:2.1rem; line-height:1.3; }
+    .inventory-heading { font-size:.84rem; letter-spacing:.04em; margin:14px 0 8px; color:#d9c7a4; }
+    .kitchen-region .cell::before { background:#9d8059; border:1px solid #ae9471; }
+    .kitchen-region .cell.wall::before,.kitchen-region .cell.wall.discovered::before {
+      background:repeating-linear-gradient(45deg,#65574b 0 8px,#796759 8px 16px);
+      filter:none;box-shadow:inset 0 0 0 2px #4a4239;
+    }
+    .kitchen-region .cell.wall .fog { opacity:0; }
+    .kitchen-region .cell:not(.wall) .fog { opacity:0; }
+    .kitchen-region .cell.wall {cursor:not-allowed;}
+    .percept-action-menu .percept-action { touch-action:manipulation; }
     .percept-wrap { position: relative; width: 68px; flex: 0 0 68px; }
     .percept-object { width: 68px; height: 70px; }
     .percept-object[aria-expanded="true"] { border-color:#ecc66b; background:#3d4530; }
@@ -663,6 +673,8 @@
         <section class="card">
           <h2>Percepts</h2>
           <div id="percepts" class="percepts" aria-live="polite"></div>
+          <h3 class="inventory-heading">Inventory</h3>
+          <div id="inventory" class="percepts percept-objects" aria-live="polite"></div>
         </section>
         <section class="card wide">
           <h2>What happens</h2>
@@ -702,7 +714,8 @@
     const ui = {
       score: document.querySelector("#score"), arrows: document.querySelector("#arrow-count"),
       facing: document.querySelector("#facing"), gold: document.querySelector("#gold-state"),
-      percepts: document.querySelector("#percepts"), message: document.querySelector("#message"),
+      percepts: document.querySelector("#percepts"), inventory: document.querySelector("#inventory"),
+      message: document.querySelector("#message"),
       log: null
     };
 
@@ -897,7 +910,10 @@
         walkingFrame = null; walkingFinishing = false;
         lastVisiblePercepts=new Set(); selectedPerceptId=null;
         game = {
-          moves: 0, config, cave, position: cave.entry, facing: "right", arrows: config.arrows,
+          moves: 0, config, cave, region:"grounds", kitchen:makeKitchen(),
+          outdoorPosition:cave.entry, outdoorVisited:new Set([cave.entry]),
+          windowState:"ajar", items:{"pepper-sack":"kitchen","water-bottle":"kitchen"},
+          position: cave.entry, facing: "right", arrows: config.arrows,
           score: 0, gold: false, map: false, wumpusAlive: true, alive: true, ended: false,
           visited: new Set([cave.entry]), transient: new Set(), trail: ["Entered the cave."],
           message: "You enter the cave."
@@ -910,21 +926,92 @@
       }
     }
 
-    // A Percept is a world object: ID, representation, flavor, visibility.
-    // Any region can supply additional definitions without UI-specific code.
+    // Every room uses the same action vocabulary; availability follows state.
+    const ACTION_GLYPHS = Object.freeze({
+      open:"◧",close:"▣",enter:"➜",leave:"↩",take:"✋",drop:"↧",give:"⇢"
+    });
+    function action(id, label, effect) {
+      return {id, label, glyph:ACTION_GLYPHS[id], run:effect};
+    }
+    function activeCave(g=game) {
+      return g.region==="kitchen" ? g.kitchen : g.cave;
+    }
+    function makeKitchen() {
+      const n=7,blocked=new Set();
+      for(let i=0;i<n*n;i++) {
+        const r=Math.floor(i/n),c=i%n;
+        if(r===0||r===n-1||c===0||c===n-1) blocked.add(i);
+      }
+      return {n,entry:-1,behindHouse:-1,wumpus:-1,gold:-1,map:-1,
+        blocked,discoveredBlocked:new Set(blocked),pits:new Set(),
+        floorVariants:Array(n*n).fill(0)};
+    }
+    function switchRegion(to) {
+      if(to===game.region) return;
+      if(to==="kitchen") {
+        game.outdoorPosition=game.position;
+        game.outdoorVisited=game.visited;
+        game.region="kitchen";game.position=24;
+        game.visited=new Set(Array.from({length:49},(_,i)=>i));
+        game.moveVisual=null;
+        note("Kitchen. A sack smelling of peppers and a bottle rest nearby.");
+      } else if(to==="grounds") {
+        game.region="grounds";
+        game.position=game.outdoorPosition;
+        game.visited=game.outdoorVisited;
+        game.moveVisual=null;
+        note("You climb back out behind the house.");
+      }
+      selectedPerceptId=null;lastVisiblePercepts=new Set();
+    }
+    function transferItem(id,to) {
+      const from=game.items[id];
+      game.items[id]=to;
+      const labels={"pepper-sack":"sack","water-bottle":"bottle"};
+      note(to==="inventory" ? "You take the "+labels[id]+"." :
+        "You put down the "+labels[id]+".");
+    }
     const PERCEPT_CATALOG = [
-      {id:"half-open-window",label:"Window",image:"assets/window-half-open.svg",
-        flavor:"A kitchen window stands slightly ajar, offering a glimpse inside.",
-        visible:g=>g.position===g.cave.behindHouse,
-        actions:[{id:"examine",glyph:"⌕",label:"Examine",run:(g,item)=>{
-          note(item.flavor); ui.message.textContent=g.message;
-        }}]},
+      {id:"kitchen-window",label:"Window",image:"assets/window-half-open.svg",
+        flavor:g=>g.windowState==="open"
+          ? "The kitchen window is wide open; you can climb through."
+          : "A kitchen window is slightly ajar, offering a glimpse inside.",
+        visible:g=>g.region==="kitchen" || g.position===g.cave.behindHouse,
+        actions:g=>{
+          const open=action("open","Open",state=>{
+            state.windowState="open";note("You push the window wide open.");
+          });
+          const close=action("close","Close",state=>{
+            state.windowState="ajar";note("You draw the window almost shut.");
+          });
+          if(g.region==="kitchen")
+            return g.windowState==="open"
+              ? [action("leave","Leave",()=>switchRegion("grounds")),close]
+              : [open];
+          return g.windowState==="open"
+            ? [action("enter","Enter",()=>switchRegion("kitchen")),close]
+            : [open];
+        }},
+      {id:"pepper-sack",label:"Sack",image:"assets/pepper-sack.svg",
+        flavor:"A brown sack gives off a peppery smell.",
+        visible:g=>g.items["pepper-sack"]===g.region,
+        inventory:g=>g.items["pepper-sack"]==="inventory",
+        actions:g=>g.items["pepper-sack"]==="inventory"
+          ? [action("drop","Drop",()=>transferItem("pepper-sack",game.region))]
+          : [action("take","Take",()=>transferItem("pepper-sack","inventory"))]},
+      {id:"water-bottle",label:"Bottle",image:"assets/water-bottle.svg",
+        flavor:"A small glass bottle stands on the kitchen surface.",
+        visible:g=>g.items["water-bottle"]===g.region,
+        inventory:g=>g.items["water-bottle"]==="inventory",
+        actions:g=>g.items["water-bottle"]==="inventory"
+          ? [action("drop","Drop",()=>transferItem("water-bottle",game.region))]
+          : [action("take","Take",()=>transferItem("water-bottle","inventory"))]},
       {id:"glitter",label:"Glitter",glyph:"✦",flavor:"Something catches the light.",
-        visible:g=>percepts().has("glitter")},
+        visible:g=>g.region==="grounds"&&percepts().has("glitter")},
       {id:"breeze",label:"Breeze",glyph:"≈",flavor:"A faint draft brushes past you.",
-        visible:g=>percepts().has("breeze")},
+        visible:g=>g.region==="grounds"&&percepts().has("breeze")},
       {id:"stench",label:"Stench",glyph:"☁",flavor:"A foul smell hangs in the air.",
-        visible:g=>percepts().has("stench")},
+        visible:g=>g.region==="grounds"&&percepts().has("stench")},
       {id:"bump",label:"Blocked",glyph:"♣",flavor:"Dense trees block the way.",
         visible:g=>percepts().has("bump")},
       {id:"scream",label:"Scream",glyph:"!",flavor:"A terrible cry echoes across the grounds.",
@@ -932,6 +1019,12 @@
     ];
     function visiblePerceptObjects() {
       return PERCEPT_CATALOG.filter(item=>item.visible(game));
+    }
+    function inventoryObjects() {
+      return PERCEPT_CATALOG.filter(item=>item.inventory&&item.inventory(game));
+    }
+    function flavorOf(item) {
+      return typeof item.flavor==="function"?item.flavor(game):item.flavor;
     }
     // Universal noun + verb menu. Unused slots are explicit null-set glyphs.
     // Actions belong to percept definitions; the widget doesn't know their type.
@@ -944,8 +1037,9 @@
       tile.type="button";
       tile.className="percept-object";
       if(isNew) tile.classList.add("percept-arrival");
-      tile.dataset.flavor=item.flavor;
-      tile.setAttribute("aria-label",item.label+": "+item.flavor+". Show actions.");
+      tile.dataset.flavor=flavorOf(item);
+      tile.title=flavorOf(item);
+      tile.setAttribute("aria-label",item.label+": "+flavorOf(item)+". Show actions.");
       tile.setAttribute("aria-expanded",String(selectedPerceptId===item.id));
       tile.setAttribute("aria-haspopup","menu");
       if(item.image) {
@@ -967,7 +1061,7 @@
       menu.setAttribute("role","menu");
       menu.setAttribute("aria-label",item.label+" actions");
       menu.hidden=selectedPerceptId!==item.id;
-      const actions=item.actions||[];
+      const actions=typeof item.actions==="function"?item.actions(game):(item.actions||[]);
       for(let i=0;i<Math.max(ACTION_SLOTS,actions.length);i++) {
         const action=actions[i];
         const button=document.createElement("button");
@@ -984,7 +1078,7 @@
           if(game.ended) return;
           action.run(game,item);
           selectedPerceptId=null;
-          refreshPerceptMenu();
+          render();
         });
         menu.append(button);
       }
@@ -993,7 +1087,7 @@
     }
 
     function refreshPerceptMenu() {
-      for(const wrapper of ui.percepts.querySelectorAll(".percept-wrap")) {
+      for(const wrapper of document.querySelectorAll(".percept-wrap")) {
         const open=wrapper.dataset.perceptId===selectedPerceptId;
         wrapper.querySelector(".percept-object").setAttribute("aria-expanded",String(open));
         wrapper.querySelector(".percept-action-menu").hidden=!open;
@@ -1011,6 +1105,7 @@
 
     function percepts() {
       const result = new Set(game.transient);
+      if(game.region==="kitchen") return result;
       const {cave, position} = game;
       if (position === cave.gold && !game.gold) result.add("glitter");
       for (const d of DIRS) {
@@ -1022,7 +1117,7 @@
     }
 
     function roomHasStench(index) {
-      if (!game.wumpusAlive) return false;
+      if (game.region==="kitchen" || !game.wumpusAlive) return false;
       return DIRS.some(direction => neighbor(index, direction, game.cave.n) === game.cave.wumpus);
     }
 
@@ -1049,6 +1144,7 @@
 
     function act(action, { viaEnter = false, continueShot = false, moveDirection = null } = {}) {
       if (!game || game.ended || locked || game.moveVisual) return false;
+      if(game.region==="kitchen") return actKitchen(action,moveDirection);
       animateControl(action);
       locked = true;
       let shotFired = false;
@@ -1243,10 +1339,29 @@
       else playDeathSound();
     }
 
+    function actKitchen(command,direction) {
+      if(command==="left"||command==="right") {
+        turn(command==="left"?-1:1);render();return true;
+      }
+      if(command==="forward"||command==="back") {
+        if(direction) game.facing=direction;
+        const heading=command==="back"?DIRS[(DIRS.indexOf(game.facing)+2)%4]:game.facing;
+        const next=neighbor(game.position,heading,game.kitchen.n);
+        if(game.kitchen.blocked.has(next)||next<0) note("The kitchen wall blocks the way.");
+        else {
+          game.position=next;game.moves++;
+          note("You move through the kitchen.");
+          stepCue.volume=.8;playSound(stepCue,"Footsteps");
+        }
+      } else note("Try the window or the objects in the Percepts box.");
+      render();
+      return true;
+    }
     function moveToward(index) {
       if (game.ended || locked) return;
-      const row = Math.floor(game.position / game.cave.n), col = game.position % game.cave.n;
-      const tr = Math.floor(index / game.cave.n), tc = index % game.cave.n;
+      const n=activeCave().n;
+      const row = Math.floor(game.position / n), col = game.position % n;
+      const tr = Math.floor(index / n), tc = index % n;
       if (Math.abs(row - tr) + Math.abs(col - tc) !== 1) { note("Choose an adjacent chamber."); render(); return; }
       const desired = tr < row ? "up" : tr > row ? "down" : tc < col ? "left" : "right";
       act("forward", { moveDirection: desired });
@@ -1267,7 +1382,7 @@
 
     function actionState() {
       let state = "N/A";
-      if (game && !game.ended) {
+      if (game && !game.ended && game.region!=="kitchen") {
         const { position, cave } = game;
         if (bowState.held) state = "Shoot";
         else if ((position === cave.gold && !game.gold) ||
@@ -1291,12 +1406,13 @@
     }
 
     function render() {
-      const {cave} = game;
+      const cave=activeCave();
+      board.classList.toggle("kitchen-region",game.region==="kitchen");
       const camera = cameraOrigin(game.position, cave.n);
       board.style.gridTemplateColumns = `repeat(${VIEW_SIZE}, var(--tile-w))`;
       board.style.gridTemplateRows = `repeat(${VIEW_SIZE}, var(--tile-h))`;
       board.replaceChildren();
-      const reveal = game.ended || game.map;
+      const reveal = game.region==="kitchen" || game.ended || game.map;
       const breezeHere = percepts().has("breeze");
       // Draw exactly 49 visible cells; all game positions remain world indices.
       for (let viewRow = 0; viewRow < VIEW_SIZE; viewRow++) {
@@ -1336,27 +1452,27 @@
 
         if (seen && !cave.blocked.has(i)) {
           if (i === game.position && game.alive && !game.ended && roomHasStench(i)) cell.append(stenchCloud());
-          if (i === cave.entry) {
+          if (game.region==="grounds" && i === cave.entry) {
             const stairs = entity("stairs");
             const img = new Image(); img.src = "assets/entry.svg"; img.alt = "";
             stairs.append(img); cell.append(stairs);
           }
-          if (cave.pits.has(i)) {
+          if (game.region==="grounds" && cave.pits.has(i)) {
             const pit = entity("pit");
             const img = new Image(); img.src = "assets/pit.svg"; img.alt = "Pit";
             pit.append(img, windWhisps()); cell.append(pit);
           }
-          if (i === cave.gold && !game.gold) {
+          if (game.region==="grounds" && i === cave.gold && !game.gold) {
             const gold = entity("gold");
             const img = new Image(); img.src = "assets/gold.svg"; img.alt = "Gold bag";
             gold.append(img); cell.append(gold);
           }
-          if (i === cave.map && !game.map) {
+          if (game.region==="grounds" && i === cave.map && !game.map) {
             const map = entity("artifact");
             const img = new Image(); img.src = "assets/map.svg"; img.alt = "Map";
             map.append(img); cell.append(map);
           }
-          if (i === cave.wumpus) {
+          if (game.region==="grounds" && i === cave.wumpus) {
             if (game.wumpusAlive) cell.classList.add("has-monster");
             const w = entity("wumpus");
             const img = new Image();
@@ -1409,6 +1525,7 @@
       ui.gold.textContent = game.gold ? "Yes" : "No";
       ui.message.textContent = game.message;
       ui.percepts.replaceChildren();
+      ui.inventory.replaceChildren();
       actionState();
       const currentPercepts = percepts();
       const stenchActive = currentPercepts.has("stench") && game.alive && !game.ended;
@@ -1445,6 +1562,8 @@
       if (!visibleObjects.length) ui.percepts.append(chip("Nothing unusual", ""));
       for (const item of visibleObjects) ui.percepts.append(renderPerceptObject(
         item, arrivals.some(arrival=>arrival.id===item.id)));
+      for(const item of inventoryObjects()) ui.inventory.append(renderPerceptObject(item,false));
+      if(!ui.inventory.children.length) ui.inventory.append(chip("Empty",""));
       lastVisiblePercepts=visibleIds;
       if(arrivals.length && game.moves>0 && game.alive && !game.ended) {
         perceptCue.volume=.34; playSound(perceptCue,"New percept");
