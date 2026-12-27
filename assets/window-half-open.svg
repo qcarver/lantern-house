@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><title>Half-open kitchen window</title>
+<rect width="64" height="64" rx="4" fill="#72816d"/>
+<rect x="7" y="6" width="50" height="52" fill="#c6ae85" stroke="#544331" stroke-width="4"/>
+<rect x="14" y="13" width="36" height="38" fill="#82adb6" stroke="#604532" stroke-width="3"/>
+<path d="M32 14V51M14 33h36" stroke="#654e3a" stroke-width="4"/>
+<path d="M32 14 52 9V48L32 52Z" fill="#ebd09f" stroke="#5d452f" stroke-width="3"/>
+<path d="M36 18 47 16V44L36 47Z" fill="#cce1dc" opacity=".9"/>
+<path d="M4 57h56" stroke="#776348" stroke-width="6"/></svg>
