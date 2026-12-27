@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="700" viewBox="0 0 700 700" shape-rendering="crispEdges">
+<defs>
+ <pattern id="tiles" width="100" height="100" patternUnits="userSpaceOnUse"><path fill="#738960" d="M0 0h100v100H0z"/><path fill="none" stroke="#516f53" stroke-width="4" d="M0 0H100M0 0V100"/><path fill="#a2a76d" d="m38 59 5-12 7 16h-6l-4-6zm36 21 6-9 4 9z"/></pattern>
+ <pattern id="planks" width="70" height="23" patternUnits="userSpaceOnUse"><path fill="#79543a" d="M0 0h70v23H0z"/><path d="M0 21h70M20 0v21" stroke="#4c342b" stroke-width="3"/></pattern>
+</defs>
+<rect width="700" height="700" fill="#354945"/>
+<rect x="21" y="21" width="658" height="658" fill="#d3b68b" stroke="#a48658" stroke-width="12"/>
+<rect x="55" y="190" width="590" height="437" fill="url(#tiles)"/>
+<path d="M55 55H645V210H55z" fill="#d4b18a"/>
+<rect x="55" y="180" width="590" height="39" fill="url(#planks)"/>
+<rect x="55" y="55" width="590" height="29" fill="#674631"/>
+<rect x="55" y="84" width="590" height="8" fill="#b88954"/>
+<!-- Stove with fire -->
+<rect x="80" y="112" width="105" height="175" rx="6" fill="#20282a" stroke="#444746" stroke-width="9"/>
+<rect x="110" y="80" width="39" height="44" fill="#242b2d"/>
+<rect x="115" y="42" width="28" height="44" fill="#2e3435"/>
+<rect x="93" y="199" width="80" height="53" fill="#181e20" stroke="#65645b" stroke-width="7"/>
+<path d="M106 242v-28l10 11 6-33 13 24 12-22 8 23 9-14v39z" fill="#e77831"/>
+<path d="M118 242v-18l11 8 6-24 10 34z" fill="#ffd268"/>
+<!-- Wall shelf, kitchen hardware -->
+<rect x="238" y="105" width="154" height="17" fill="#5e3928" stroke="#3c2b23" stroke-width="5"/>
+<rect x="254" y="121" width="12" height="28" fill="#553a2a"/><rect x="367" y="121" width="12" height="28" fill="#553a2a"/>
+<rect x="260" y="68" width="36" height="36" rx="5" fill="#d5b376" stroke="#523d2d" stroke-width="7"/>
+<rect x="320" y="75" width="21" height="29" fill="#52858a" stroke="#2f5a61" stroke-width="5"/>
+<rect x="350" y="66" width="33" height="38" rx="7" fill="#975c37" stroke="#5d3728" stroke-width="6"/>
+<path d="M207 102v42m-17 0h35m-35 0 4 29h27l4-29" stroke="#343438" stroke-width="8" fill="none"/>
+<!-- Back counter -->
+<rect x="210" y="166" width="190" height="76" fill="#86502e" stroke="#4b3326" stroke-width="7"/>
+<rect x="207" y="153" width="195" height="20" fill="#a77945" stroke="#553a2e" stroke-width="6"/>
+<path d="M260 174v68m75-68v68" stroke="#563725" stroke-width="6"/>
+<path d="M236 192h17m39 0h17m46 0h17" stroke="#b17c45" stroke-width="5"/>
+<ellipse cx="355" cy="150" rx="24" ry="9" fill="#cbaa78" stroke="#5f452f" stroke-width="4"/>
+<!-- Window with trees beyond -->
+<rect x="432" y="84" width="123" height="117" fill="#3c2927" stroke="#60442e" stroke-width="12"/>
+<rect x="446" y="100" width="96" height="81" fill="#83c4cf"/>
+<path d="M446 157 466 138l20 9 18-14 38 20v28h-96z" fill="#65915d"/>
+<path d="M488 100v82M446 142h96" stroke="#674633" stroke-width="10"/>
+<path d="M422 199h142" stroke="#936e43" stroke-width="15"/>
+<!-- Stair well -->
+<path d="M569 84h78v156h-78z" fill="#22272b" stroke="#68452c" stroke-width="9"/>
+<path d="M579 230h65v-24h-45v-24h28v-24h-17v-24h22v-19h13" fill="none" stroke="#96603a" stroke-width="14"/>
+<!-- Central kitchen table + two legs/chairs; bottle/sack visible -->
+<ellipse cx="367" cy="438" rx="154" ry="26" fill="#293c35" opacity=".4"/>
+<rect x="238" y="370" width="45" height="114" fill="#865330" stroke="#4f3527" stroke-width="8"/>
+<rect x="467" y="370" width="45" height="114" fill="#865330" stroke="#4f3527" stroke-width="8"/>
+<rect x="283" y="384" width="186" height="107" fill="#80502f" stroke="#503326" stroke-width="11"/>
+<rect x="280" y="346" width="202" height="107" fill="#b77b46" stroke="#4f3829" stroke-width="9"/>
+<path d="M302 372h158M303 413h155" stroke="#d1975a" stroke-width="5"/>
+<rect x="326" y="378" width="11" height="62" fill="#3c5b38"/>
+<path d="M314 376v-10h33v10l8 12v50h-47v-49z" fill="#4a834e" stroke="#2a513c" stroke-width="6"/>
+<path d="M320 398h25" stroke="#a8c99f" stroke-width="4"/>
+<path d="M385 395q-11-22-4-31h61q5 17-4 31l7 36h-66z" fill="#d1ad74" stroke="#795337" stroke-width="6"/>
+<path d="M386 367h50" stroke="#6f4733" stroke-width="9"/>
+<path d="m397 366-5-17 12 6 8-20 10 18 12-11-5 24" fill="#ad4331" stroke="#723428" stroke-width="5"/>
+<!-- Rug -->
+<rect x="288" y="516" width="220" height="94" fill="#a65e44" stroke="#69432d" stroke-width="11"/>
+<rect x="302" y="530" width="190" height="63" fill="none" stroke="#d7a266" stroke-width="8"/>
+<!-- lower cupboards/barrels -->
+<rect x="78" y="521" width="96" height="110" fill="#7e4c30" stroke="#513629" stroke-width="9"/>
+<rect x="97" y="544" width="59" height="70" fill="#ad7442" stroke="#563a29" stroke-width="8"/>
+<rect x="534" y="535" width="79" height="96" fill="#87532f" stroke="#493328" stroke-width="8"/>
+<rect x="545" y="548" width="54" height="66" fill="#aa7548" stroke="#563827" stroke-width="7"/>
+<ellipse cx="621" cy="560" rx="28" ry="23" fill="#98683e" stroke="#593a2b" stroke-width="9"/>
+<rect x="593" y="561" width="56" height="63" fill="#916039" stroke="#593a2b" stroke-width="8"/>
+<ellipse cx="621" cy="622" rx="28" ry="11" fill="#735034" stroke="#533b2c" stroke-width="7"/>
+<!-- Exit threshold -->
+<rect x="295" y="629" width="114" height="60" fill="#3c3027" stroke="#876241" stroke-width="9"/>
+<rect x="310" y="640" width="82" height="49" fill="#765034" stroke="#b17d4b" stroke-width="5"/>
+</svg>

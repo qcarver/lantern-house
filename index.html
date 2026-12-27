@@ -703,6 +703,35 @@
     }
     .cell.house-tile .fog {opacity:0;}
     .cell.house-tile {background:#859475;}
+    /* Kitchen scene experiment: source art is independent from its hit regions. */
+    #board.kitchen-region { isolation:isolate; background:#63795b url("assets/kitchen-scene.svg") center/100% 100% no-repeat; }
+    #board.kitchen-region .cell {border-color:transparent;background:transparent;isolation:auto;}
+    #board.kitchen-region .cell::before,
+    #board.kitchen-region .cell::after,
+    #board.kitchen-region .cell .fog {display:none!important;}
+    #board.kitchen-region .cell.wall {cursor:not-allowed;}
+    #board.kitchen-region .scene-hotspot {position:absolute; z-index:10500;
+      padding:0;border:2px dashed transparent;border-radius:4px;
+      background:transparent;cursor:pointer;box-sizing:border-box;}
+    #board.kitchen-region .scene-hotspot:hover,
+    #board.kitchen-region .scene-hotspot:focus-visible,
+    #board.kitchen-region.reveal-hotspots .scene-hotspot {
+      border-color:#7fe8e0;box-shadow:0 0 0 2px #183f4166,inset 0 0 12px #72f7ec33;}
+    #board.kitchen-region .scene-hotspot:focus-visible {outline:2px solid #f9d184;outline-offset:2px;}
+    #board.kitchen-region .scene-hotspot .scene-noun {position:absolute;top:0;left:0;display:none;}
+    #board.kitchen-region .scene-hotspot.menu-open .scene-noun {display:block;}
+    #board.kitchen-region .scene-hotspot .scene-noun .percept-object {width:100%;height:100%;
+      min-height:0;opacity:0;pointer-events:none;}
+    #board.kitchen-region .scene-hotspot .scene-noun .percept-action-menu {
+      top:0;left:calc(100% + 4px);transform:none;z-index:20000;}
+    #board.kitchen-region .scene-hotspot .scene-noun .percept-action-menu[hidden]{display:none;}
+    #board.kitchen-region .scene-hotspot .scene-noun {width:100%;height:100%;}
+    #board.kitchen-region .scene-hotspot.scene-alert {animation:hotspot-jiggle 390ms ease-out;}
+    @keyframes hotspot-jiggle {0%,100%{filter:none}25%,75%{filter:drop-shadow(0 0 9px #f1ce59)}50%{filter:drop-shadow(0 0 15px #f1ce59)}}
+    @media(prefers-reduced-motion:reduce){#board.kitchen-region .scene-hotspot.scene-alert{animation:none}}
+    .kitchen-hint {font-size:.78rem;color:#cbbd92;display:none;align-items:center;gap:8px;justify-content:center;padding:8px;}
+    .kitchen-hint.visible {display:flex;}
+    .kitchen-hint kbd {background:#2e3737;border:1px solid #b6aa8c;padding:2px 6px;border-radius:4px;}
   </style>
 </head>
 <body>
@@ -724,7 +753,7 @@
 
     <main>
       <div class="play-lane">
-        <section class="board-wrap" aria-label="Lantern House grounds"><div id="board" role="grid"></div></section>
+        <section class="board-wrap" aria-label="Lantern House grounds"><div id="board" role="grid"></div><div id="kitchen-hint" class="kitchen-hint"><kbd>Ctrl</kbd> Hold to reveal hotspots <button type="button" id="reveal-touch" aria-pressed="false">Reveal</button></div></section>
         <form class="config restart-bar" id="config">
           <button class="primary" type="submit">Restart</button>
           <button type="button" id="test-sound">Test Sound ♪</button>
@@ -772,6 +801,22 @@
     const FACING_NAMES = { up: "North", right: "East", down: "South", left: "West" };
     const DELTA = { up: [-1, 0], right: [0, 1], down: [1, 0], left: [0, -1] };
     const board = document.querySelector("#board");
+    const kitchenHint=document.querySelector("#kitchen-hint");
+    let revealHeld=false,revealPinned=false;
+    function updateHotspotReveal() {
+      board.classList.toggle("reveal-hotspots",game?.region==="kitchen"&&(revealHeld||revealPinned));
+      document.querySelector("#reveal-touch").setAttribute("aria-pressed",String(revealPinned));
+    }
+    document.querySelector("#reveal-touch").addEventListener("click",()=>{
+      revealPinned=!revealPinned;updateHotspotReveal();
+    });
+    addEventListener("keydown",event=>{
+      if(event.key==="Control"&&!event.repeat){revealHeld=true;updateHotspotReveal();}
+    });
+    addEventListener("keyup",event=>{
+      if(event.key==="Control"){revealHeld=false;updateHotspotReveal();}
+    });
+    addEventListener("blur",()=>{revealHeld=false;updateHotspotReveal();});
     const documentReader=document.querySelector("#document-reader");
     const documentPages=document.querySelector("#document-pages");
     const documentSheet=document.querySelector(".document-sheet");
@@ -1413,9 +1458,54 @@
       }
     }
 
+    // Normalized rectangles share their scene's 700×700 coordinate space.
+    // All events dispatch the existing noun/verb actions—no duplicate state.
+    const KITCHEN_HOTSPOTS={
+      "water-bottle":{x:307,y:347,w:57,h:100},
+      "pepper-sack":{x:371,y:337,w:81,h:111},
+      "kitchen-window":{x:422,y:86,w:139,h:121}
+    };
+    function placeKitchenHotspots(items,alerts) {
+      for(const item of items) {
+        const region=KITCHEN_HOTSPOTS[item.id];
+        if(!region)continue;
+        const hit=document.createElement("button");
+        hit.type="button";
+        hit.className="scene-hotspot";
+        if(alerts.has(item.id))hit.classList.add("scene-alert");
+        hit.style.left=(region.x/700*100)+"%";
+        hit.style.top=(region.y/700*100)+"%";
+        hit.style.width=(region.w/700*100)+"%";
+        hit.style.height=(region.h/700*100)+"%";
+        hit.title=item.label+" — "+flavorOf(item);
+        hit.setAttribute("aria-label",item.label+". Show actions.");
+        hit.setAttribute("aria-expanded",String(selectedPerceptId===item.id));
+        const noun=renderPerceptObject(item,false,"perceived");
+        noun.classList.add("scene-noun");
+        if(selectedPerceptId===item.id)hit.classList.add("menu-open");
+        hit.addEventListener("click",event=>{
+          if(event.target.closest(".percept-action"))return;
+          selectedPerceptId=selectedPerceptId===item.id?null:item.id;
+          render();
+        });
+        // Wrapper must not be nested inside a button (invalid HTML);
+        // attach the full menu beside the hit target in an absolute anchor.
+        const anchor=document.createElement("div");
+        anchor.className="scene-hotspot";
+        anchor.style.left=hit.style.left;anchor.style.top=hit.style.top;
+        anchor.style.width=hit.style.width;anchor.style.height=hit.style.height;
+        anchor.style.border="0";anchor.style.pointerEvents="none";
+        noun.style.display=selectedPerceptId===item.id?"block":"none";
+        anchor.append(noun);
+        board.append(hit,anchor);
+      }
+    }
+
     function render() {
       const cave=activeCave();
       board.classList.toggle("kitchen-region",game.region==="kitchen");
+      kitchenHint.classList.toggle("visible",game.region==="kitchen");
+      updateHotspotReveal();
       const camera = cameraOrigin(game.position, cave.n);
       board.style.gridTemplateColumns = `repeat(${VIEW_SIZE}, var(--tile-w))`;
       board.style.gridTemplateRows = `repeat(${VIEW_SIZE}, var(--tile-h))`;
@@ -1600,7 +1690,8 @@
           item,false,category));
         ui.things.append(row);
       }
-      placeBoardPercepts(visibleObjects,alerts,camera,cave);
+      if(game.region==="kitchen") placeKitchenHotspots(visibleObjects,alerts);
+      else placeBoardPercepts(visibleObjects,alerts,camera,cave);
       lastVisiblePercepts=visibleIds;
       lastPerceptSignatures=currentSignatures;
       if(arrivals.length && game.moves>0 && game.alive && !game.ended) {
