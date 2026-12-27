@@ -11,3 +11,4 @@ Completed:
 **Important transitional state:** procedural Wumpus world generation and some legacy combat state/helpers still exist behind programmatic fixed defaults; they are explicitly not yet pruned. This tranche does **not** implement the fixed west-of-house map, mailbox, or parchment reader. The unified Things grid and kitchen example are preserved.
 
 No browser playtest has been completed.
+The obsolete seed-input listener and its UI-specific seed-picking helpers were removed after a startup check found that the input no longer existed. The internal hashing and seeded RNG remain until world generation itself is replaced.

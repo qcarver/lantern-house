@@ -770,32 +770,6 @@
     let deadWumpusRoomCuePlayed = false;
     let mapFadeTimer = null;
     let startFadeTimer = null;
-    let seedEditedSinceLastCave = false;
-    document.querySelector("#seed").addEventListener("input", () => { seedEditedSinceLastCave = true; });
-
-    function developerConsoleIsOpen() {
-      const isFirefox = /firefox/i.test(navigator.userAgent);
-      const dockedToolsWidth = Math.max(0, window.outerWidth - window.innerWidth) > 160;
-      const dockedToolsHeight = Math.max(0, window.outerHeight - window.innerHeight) > 160;
-      return isFirefox && (dockedToolsWidth || dockedToolsHeight);
-    }
-
-    function seedForNewCave() {
-      const input = document.querySelector("#seed");
-      const enteredSeed = input.value.trim();
-      const reuseSeed = document.querySelector("#reuse-seed").checked;
-      const seedWasEdited = seedEditedSinceLastCave;
-      let seed = enteredSeed || "wumpus";
-      if (!reuseSeed && !seedWasEdited && !developerConsoleIsOpen()) {
-        const localWords = [...new Set(
-          document.documentElement.textContent.match(/\b[a-z][a-z0-9]*\b/g) || ["wumpus"]
-        )];
-        seed = localWords[Math.floor(Math.random() * localWords.length)];
-      }
-      input.value = seed;
-      return seed;
-    }
-
     function hashSeed(text) {
       let h = 2166136261 >>> 0;
       for (const ch of text) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
