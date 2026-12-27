@@ -1,0 +1,7 @@
+vendor/
+assets/vendor/
+assets/downloads/
+assets/kenney/
+dist/
+node_modules/
+.DS_Store
