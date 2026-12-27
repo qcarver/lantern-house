@@ -466,10 +466,14 @@
     .percept-wrap { position: relative; width: 68px; flex: 0 0 68px; }
     .percept-object { width: 68px; height: 70px; }
     .percept-object[aria-expanded="true"] { border-color:#ecc66b; background:#3d4530; }
-    .percept-arrival { animation: percept-triple-blink 900ms steps(1,end) both; }
-    @keyframes percept-triple-blink {
-      0%, 22%, 43%, 64%, 85%, 100% { filter:brightness(1); }
-      11%, 33%, 54%, 75% { filter:brightness(2.8) drop-shadow(0 0 8px #f6d77d); }
+    /* A newly perceived or newly changed noun briefly calls attention to itself.
+       Animate the tile rather than its positioned wrapper (also used on the board). */
+    .percept-alert { animation: percept-alert-jiggle 580ms ease-in-out both; }
+    @keyframes percept-alert-jiggle {
+      0%, 100% { transform:translateX(0) rotate(0deg); }
+      12%, 36%, 60% { transform:translateX(-3px) rotate(-5deg); }
+      24%, 48%, 72% { transform:translateX(3px) rotate(5deg); }
+      84% { transform:translateX(1px) rotate(1.5deg); }
     }
     .percept-action-menu { position:absolute; left:calc(100% + 4px); top:50%;
       transform:translateY(-50%); z-index:200; display:grid; grid-template-rows:repeat(3, 56px);
@@ -487,7 +491,7 @@
     .percept-action .action-label { font:600 .59rem/1 Georgia,serif; }
     .percept-action:disabled { color:#b9977e; opacity:.65; cursor:default; }
     .percept-action-menu[hidden] { display:none; }
-    @media (prefers-reduced-motion: reduce) { .percept-arrival { animation:none; } }
+    @media (prefers-reduced-motion: reduce) { .percept-alert { animation:none; } }
 
     .controls { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center; gap: 7px; }
     .action { min-height: 44px; font: 700 1rem/1 "Alegreya", Georgia, serif; }
@@ -826,6 +830,7 @@
     let game;
     let selectedPerceptId = null;
     let lastVisiblePercepts = new Set();
+    let lastPerceptSignatures = new Map();
     let locked = false;
     let heroFrame = 0;
     let heroFrameStep = 1;
@@ -974,7 +979,7 @@
         bowCue.pause(); bowCue.currentTime = 0;
         aimingShot = false; shootingFrame = null;
         walkingFrame = null; walkingFinishing = false;
-        lastVisiblePercepts=new Set(); selectedPerceptId=null;
+        lastVisiblePercepts=new Set(); lastPerceptSignatures=new Map(); selectedPerceptId=null;
         game = {
           moves: 0, config, cave, region:"grounds", kitchen:makeKitchen(),
           outdoorPosition:cave.entry, outdoorVisited:new Set([cave.entry]),
@@ -1029,7 +1034,7 @@
         game.moveVisual=null;
         note("You climb back out behind the house.");
       }
-      selectedPerceptId=null;lastVisiblePercepts=new Set();
+      selectedPerceptId=null;lastVisiblePercepts=new Set();lastPerceptSignatures=new Map();
     }
     function transferItem(id,to) {
       const from=game.items[id];
@@ -1135,7 +1140,7 @@
     // Universal noun + verb menu. Unused slots are explicit null-set glyphs.
     // Actions belong to percept definitions; the widget doesn't know their type.
     const ACTION_SLOTS = 3;
-    function renderPerceptObject(item, isNew, category="perceived") {
+    function renderPerceptObject(item, alert, category="perceived") {
       const wrapper=document.createElement("div");
       wrapper.className="percept-wrap thing-"+category;
       wrapper.dataset.perceptId=item.id;
@@ -1144,7 +1149,7 @@
       const tile=document.createElement("button");
       tile.type="button";
       tile.className="percept-object";
-      if(isNew) tile.classList.add("percept-arrival");
+      if(alert) tile.classList.add("percept-alert");
       tile.dataset.flavor=flavorOf(item);
       tile.title=flavorOf(item);
       tile.setAttribute("aria-label",item.label+": "+flavorOf(item)+(actionable?". Show actions.":"."));
@@ -1193,9 +1198,9 @@
         if(action) button.addEventListener("click",()=>{
           if(game.ended) return;
           action.run(game,item);
-          // Contextual continuation: keep the noun selected while its state
-          // changes so Open -> Enter, and Open -> Read, are discoverable.
-          // If the noun moves into a different collection, render will re-home it.
+          // One-shot menu: the next action is available on a fresh selection.
+          // A changed percept will jiggle to advertise the new state.
+          selectedPerceptId=null;
           render();
         });
         menu.append(button);
@@ -1360,7 +1365,7 @@
       if(item.id==="kitchen-window") return cave.behindHouse;
       return game.position;
     }
-    function placeBoardPercepts(items,arrivals,camera,cave) {
+    function placeBoardPercepts(items,alerts,camera,cave) {
       if(!items.length)return;
       const n=VIEW_SIZE,hr=Math.floor(game.position/cave.n)-camera.top,
         hc=game.position%cave.n-camera.left;
@@ -1401,7 +1406,7 @@
           spot={x:.75+(used.length%(n-1)),y:.125,w:.625,h:.625};
         }
         used.push(spot);
-        const glyph=renderPerceptObject(item,arrivals.some(a=>a.id===item.id),"perceived");
+        const glyph=renderPerceptObject(item,alerts.has(item.id),"perceived");
         glyph.classList.add("board-percept");
         glyph.style.left=`calc(var(--tile-w) * ${spot.x})`;
         glyph.style.top=`calc(var(--tile-h) * ${spot.y})`;
@@ -1568,7 +1573,18 @@
       const inertObjects=INERT_NOUNS;
       const visibleIds=new Set(visibleObjects.map(item=>item.id));
       const allIds=new Set([...visibleObjects,...carriedObjects,...inertObjects].map(item=>item.id));
+      // Compare the derived presentation of each visible noun, not the last
+      // verb clicked. This catches both new things and state-driven changes.
+      const perceptSignature=item=>JSON.stringify({
+        flavor:flavorOf(item),
+        actions:nounActions(item).map(verb=>verb.id)
+      });
+      const currentSignatures=new Map(visibleObjects.map(item=>[item.id,perceptSignature(item)]));
       const arrivals=visibleObjects.filter(item=>!lastVisiblePercepts.has(item.id));
+      const alerts=new Set(visibleObjects.filter(item=>
+        !lastPerceptSignatures.has(item.id) ||
+        lastPerceptSignatures.get(item.id)!==currentSignatures.get(item.id)
+      ).map(item=>item.id));
       if(!allIds.has(selectedPerceptId)) selectedPerceptId=null;
       // Order determines the visual grouping, with natural wrapping rather than
       // category-specific grids. Percepts first, carried second, inert last.
@@ -1582,11 +1598,12 @@
         row.className="things-category";
         row.dataset.category=category;
         for(const item of items) row.append(renderPerceptObject(
-          item,category==="perceived"&&arrivals.some(arrival=>arrival.id===item.id),category));
+          item,false,category));
         ui.things.append(row);
       }
-      placeBoardPercepts(visibleObjects,arrivals,camera,cave);
+      placeBoardPercepts(visibleObjects,alerts,camera,cave);
       lastVisiblePercepts=visibleIds;
+      lastPerceptSignatures=currentSignatures;
       if(arrivals.length && game.moves>0 && game.alive && !game.ended) {
         perceptCue.volume=.34; playSound(perceptCue,"New percept");
       }
