@@ -746,6 +746,14 @@
     #board.kitchen-region.attic-region .cell:not(.has-agent){filter:brightness(.52);}
     #board.kitchen-region.attic-region .scene-hotspot:hover,
     #board.kitchen-region.attic-region.reveal-hotspots .scene-hotspot {border-color:#9baabc;}
+    .build-revision {
+      position:absolute;right:5%;bottom:6px;z-index:5;
+      font:600 .66rem/1 ui-monospace,SFMono-Regular,Consolas,monospace;
+      letter-spacing:.045em;color:#4b2b14;opacity:.82;
+      pointer-events:auto;user-select:text;
+    }
+    #board:focus {outline:none;}
+    #board:focus-visible {outline:2px solid #e7c06d;outline-offset:4px;}
   </style>
 </head>
 <body>
@@ -762,12 +770,13 @@
         <span class="platform-rivet left" aria-hidden="true"></span>
         <span class="platform-rivet right" aria-hidden="true"></span>
         <h1>Lantern House</h1>
+        <span id="build-revision" class="build-revision" aria-label="Source revision" title="Revision lookup pending">main · …</span>
       </div>
     </header>
 
     <main>
       <div class="play-lane">
-        <section class="board-wrap" aria-label="Lantern House grounds"><div id="board" role="grid"></div><div id="kitchen-hint" class="kitchen-hint"><kbd>Ctrl</kbd> Hold to reveal hotspots <button type="button" id="reveal-touch" aria-pressed="false">Reveal</button></div></section>
+        <section class="board-wrap" aria-label="Lantern House grounds"><div id="board" role="grid" tabindex="0" aria-label="Lantern House game board; use arrow keys to move"></div><div id="kitchen-hint" class="kitchen-hint"><kbd>Ctrl</kbd> Hold to reveal hotspots <button type="button" id="reveal-touch" aria-pressed="false">Reveal</button></div></section>
         <form class="config restart-bar" id="config">
           <button class="primary" type="submit">Restart</button>
           <button type="button" id="test-sound">Test Sound ♪</button>
@@ -815,6 +824,47 @@
     const FACING_NAMES = { up: "North", right: "East", down: "South", left: "West" };
     const DELTA = { up: [-1, 0], right: [0, 1], down: [1, 0], left: [0, -1] };
     const board = document.querySelector("#board");
+    // The page may focus its own board; it cannot take keyboard focus
+    // from the browser's address bar, DevTools, or another app/window.
+    function focusGameBoard() {
+      if(document.hidden || !document.hasFocus() || !documentReader.hidden)return;
+      const active=document.activeElement;
+      if(active && active!==document.body && active!==document.documentElement
+        && active!==board && !board.contains(active))return;
+      board.focus({preventScroll:true});
+    }
+    addEventListener("pageshow",()=>requestAnimationFrame(focusGameBoard));
+    addEventListener("focus",()=>requestAnimationFrame(focusGameBoard));
+    document.addEventListener("visibilitychange",()=>{
+      if(!document.hidden)requestAnimationFrame(focusGameBoard);
+    });
+    // This is the *upstream* main revision, not proof of what the local
+    // deploy pipeline copied. A future build stamp can override it.
+    async function showRevision() {
+      const badge=document.querySelector("#build-revision");
+      const stamped=document.querySelector('meta[name="lantern-build-sha"]')?.content;
+      if(stamped && /^[0-9a-f]{7,40}$/i.test(stamped)) {
+        const short=stamped.slice(0,7);
+        badge.textContent=short;badge.title="Deployed build commit: "+stamped;
+        document.title="Lantern House · "+short;
+        return;
+      }
+      try {
+        const response=await fetch("https://api.github.com/repos/qcarver/lantern-house/commits/main",
+          {cache:"no-store"});
+        if(!response.ok)throw new Error("HTTP "+response.status);
+        const info=await response.json();
+        if(!/^[0-9a-f]{40}$/i.test(info.sha))throw new Error("Invalid Git SHA");
+        const short=info.sha.slice(0,7);
+        badge.textContent="main · "+short;
+        badge.title="GitHub main commit: "+info.sha+" (not a verified local deployment)";
+        document.title="Lantern House · main "+short;
+      }catch(error){
+        badge.textContent="main · ?";
+        badge.title="Unable to retrieve GitHub main revision";
+      }
+    }
+    showRevision();
     const kitchenHint=document.querySelector("#kitchen-hint");
     let revealHeld=false,revealPinned=false;
     function updateHotspotReveal() {
@@ -1974,6 +2024,7 @@
       }
     });
     newGame();
+    requestAnimationFrame(focusGameBoard);
   })();
   </script>
 </body>
