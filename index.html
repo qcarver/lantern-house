@@ -998,14 +998,13 @@
       for(let r=0;r<n;r++)for(let c=0;c<n;c++) {
         if(c<left[r]||c>right[r]) blocked.add(r*n+c);
       }
-      // Three contiguous house squares, an impassable roof and a south wall,
-      // with room to walk around either end to reach the back window.
+      // The exterior cottage occupies exactly one impassable tile.
       const houseCells=new Set([house]);
       for(const i of houseCells) blocked.add(i);
       // A few deliberately placed copses give the clearing a ragged edge
       // without obstructing the approach to the mailbox or the back window.
       for(const [r,c] of [[3,3],[3,4],[4,3],[8,3],[8,4],[9,5]]) blocked.add(r*n+c);
-      const behindHouse=4*n+9; // along the north/east side, accessible from clearing
+      const behindHouse=house-n; // directly north of the single-tile house
       blocked.delete(behindHouse);
       return {n,entry,mailbox,house,houseCells,behindHouse,
         blocked,discoveredBlocked:new Set(blocked),pits:new Set(),
@@ -1035,8 +1034,8 @@
           rooms:{kitchen:makeIndoorRoom("kitchen"),living:makeIndoorRoom("living"),attic:makeIndoorRoom("attic")},
           roomPositions:{kitchen:29,living:26,attic:40},
           outdoorPosition:cave.entry, outdoorVisited:new Set([cave.entry]),
-          windowState:"ajar", mailboxOpen:false,
-          items:{"pepper-sack":"kitchen","water-bottle":"kitchen","readme":"mailbox","leaflet":"mailbox"},
+          windowState:"ajar",
+          items:{"pepper-sack":"kitchen","water-bottle":"kitchen","readme":"archived","leaflet":"archived"},
           position: cave.entry, facing: "right", arrows: config.arrows,
           score: 0, gold: false, map: false, wumpusAlive: true, alive: true, ended: false,
           visited: new Set([cave.entry]), transient: new Set(), trail: ["West of House."],
@@ -1106,22 +1105,22 @@
     }
     const PERCEPT_CATALOG = [
       {id:"mailbox",label:"Mailbox",image:"assets/mailbox.svg",
-        flavor:g=>g.mailboxOpen?"The mailbox contains a leaflet and a folded README."
-          :"A small wooden mailbox, its lid firmly closed.",
+        flavor:"An old mailbox bearing an adventurer's pamphlet.",
         visible:g=>g.region==="grounds"&&g.position===g.cave.mailbox,
-        actions:g=>g.mailboxOpen
-          ?[action("close","Close",()=>{game.mailboxOpen=false;note("You close the mailbox.");})]
-          :[action("open","Open",()=>{game.mailboxOpen=true;note("Inside lie a leaflet and a README.");})]},
+        actions:g=>[action("open","Open",()=>{
+          note("You open the mailbox and unfold the pamphlet.");
+          showDocument("leaflet");
+        })]},
       {id:"leaflet",label:"Leaflet",image:"assets/readme.svg",
         flavor:"An introductory leaflet for new adventurers.",
-        visible:g=>g.items.leaflet===g.region||(g.items.leaflet==="mailbox"&&g.mailboxOpen&&g.region==="grounds"&&g.position===g.cave.mailbox),
+        visible:g=>g.items.leaflet===g.region,
         inventory:g=>g.items.leaflet==="inventory",
         actions:g=>g.items.leaflet==="inventory"
           ?[action("read","Read",()=>showDocument("leaflet")),action("drop","Drop",()=>transferItem("leaflet",game.region))]
           :[action("read","Read",()=>showDocument("leaflet")),action("take","Take",()=>transferItem("leaflet","inventory"))]},
       {id:"readme",label:"README",image:"assets/readme.svg",
         flavor:"A folded parchment titled README.md.",
-        visible:g=>g.items.readme===g.region||(g.items.readme==="mailbox"&&g.mailboxOpen&&g.region==="grounds"&&g.position===g.cave.mailbox),
+        visible:g=>g.items.readme===g.region,
         inventory:g=>g.items.readme==="inventory",
         actions:g=>{
           const read=action("read","Read",()=>showDocument("readme"));
@@ -1302,19 +1301,19 @@
 
     function percepts() {
       const result = new Set(game.transient);
-      if(game.region==="kitchen") return result;
+      if(game.region!=="grounds") return result;
       const {cave, position} = game;
       if (position === cave.gold && !game.gold) result.add("glitter");
       for (const d of DIRS) {
         const near = neighbor(position, d, cave.n);
         if (cave.pits.has(near)) result.add("breeze");
-        if (game.wumpusAlive && near === cave.wumpus) result.add("stench");
+        if (game.wumpusAlive && cave.wumpus>=0 && near === cave.wumpus) result.add("stench");
       }
       return result;
     }
 
     function roomHasStench(index) {
-      if (game.region==="kitchen" || !game.wumpusAlive) return false;
+      if (game.region!=="grounds" || !game.wumpusAlive || game.cave.wumpus<0) return false;
       return DIRS.some(direction => neighbor(index, direction, game.cave.n) === game.cave.wumpus);
     }
 
