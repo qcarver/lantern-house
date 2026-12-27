@@ -9,4 +9,9 @@
 <path d="M497 521h144v115H497z" fill="#3a352c" stroke="#ab895a" stroke-width="14"/>
 <path d="m511 618 55-83m-23 83 54-83m-23 83 50-83" stroke="#a0784c" stroke-width="14"/>
 <rect x="133" y="488" width="114" height="75" fill="#765b3c" stroke="#47382b" stroke-width="11"/>
+<!-- The distant grue is suggested rather than fully illustrated. -->
+<rect x="45" y="45" width="610" height="592" fill="#070d13" opacity=".67"/>
+<path d="M118 139 350 61 582 139" fill="none" stroke="#71808a" stroke-width="4" opacity=".22"/>
+<path d="M390 269l9-5 4 6-10 3zm26-2 10-2 3 8-12 0z" fill="#d6ca7e" opacity=".72"/>
+<rect x="492" y="523" width="149" height="112" fill="#ac8958" opacity=".28"/>
 </svg>

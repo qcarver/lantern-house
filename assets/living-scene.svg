@@ -6,7 +6,13 @@
 <rect x="112" y="348" width="35" height="40" fill="#40372f"/><rect x="279" y="348" width="35" height="40" fill="#40372f"/>
 <rect x="240" y="426" width="219" height="148" fill="#ac6248" stroke="#694431" stroke-width="13"/><rect x="260" y="442" width="180" height="112" fill="none" stroke="#d6a577" stroke-width="8"/>
 <rect x="295" y="473" width="98" height="57" fill="#85583b" stroke="#52392a" stroke-width="12"/>
-<rect x="496" y="201" width="93" height="230" fill="#725239" stroke="#40312a" stroke-width="12"/><path d="M509 263h68M509 332h68" stroke="#b48955" stroke-width="12"/>
+<!-- Display cabinet against the BACK/NORTH wall, centered and legible. -->
+<rect x="353" y="77" width="228" height="151" fill="#503729" stroke="#2f2927" stroke-width="13"/>
+<rect x="369" y="94" width="194" height="96" fill="#45615e" stroke="#b68c51" stroke-width="8"/>
+<path d="M434 94v96M497 94v96M369 153h194" stroke="#bd9b67" stroke-width="7"/>
+<path d="M385 111h33v11l-7 9h-19l-7-9zM449 109h28v12l-6 10h-16l-6-10zM517 110h30v12l-6 9h-17l-7-9z" fill="#d0a74f" stroke="#76542c" stroke-width="4"/>
+<rect x="384" y="202" width="166" height="16" fill="#895f3e"/>
+<rect x="395" y="218" width="14" height="20" fill="#4c3629"/><rect x="522" y="218" width="14" height="20" fill="#4c3629"/>
 <rect x="581" y="295" width="78" height="151" fill="#292d2b" stroke="#a5794d" stroke-width="11"/>
 <rect x="92" y="491" width="102" height="93" fill="#a77a48" stroke="#5b3e2b" stroke-width="11"/>
 </svg>

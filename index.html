@@ -738,6 +738,14 @@
       background:#7a735d url("assets/living-scene.svg") center/100% 100% no-repeat;}
     #board.kitchen-region.attic-region {
       background:#796f55 url("assets/attic-scene.svg") center/100% 100% no-repeat;}
+    #board.kitchen-region .kitchen-scene-object {
+      position:absolute; width:67%;height:67%;left:16.5%;top:16.5%;
+      object-fit:fill;pointer-events:none;z-index:8000;
+    }
+    #board.kitchen-region.attic-region {background-color:#111821;}
+    #board.kitchen-region.attic-region .cell:not(.has-agent){filter:brightness(.52);}
+    #board.kitchen-region.attic-region .scene-hotspot:hover,
+    #board.kitchen-region.attic-region.reveal-hotspots .scene-hotspot {border-color:#9baabc;}
   </style>
 </head>
 <body>
@@ -1052,7 +1060,7 @@
 
     // Every room uses the same action vocabulary; availability follows state.
     const ACTION_GLYPHS = Object.freeze({
-      open:"◧",close:"▣",enter:"➜",leave:"↩",take:"✋",drop:"↧",give:"⇢",read:"▤"
+      open:"◧",close:"▣",enter:"➜",leave:"↩",take:"✋",drop:"↧",give:"⇢",read:"▤",examine:"◉"
     });
     function action(id, label, effect) {
       return {id, label, glyph:ACTION_GLYPHS[id], run:effect};
@@ -1090,7 +1098,7 @@
         const descriptions={
           kitchen:"Kitchen. The living room lies west and the attic stairs rise north.",
           living:"Living room. The kitchen is through the eastern doorway.",
-          attic:"Attic. The stairwell leads south and down into the kitchen."
+          attic:"Attic. The stairwell leads south and down into the kitchen. It is very dark. Something stirs ahead."
         };
         note(descriptions[to]);
       }
@@ -1152,6 +1160,12 @@
         actions:g=>[action(g.region==="attic"?"leave":"enter",
           g.region==="attic"?"Descend":"Ascend",
           ()=>switchRegion(game.region==="attic"?"kitchen":"attic"))]},
+      {id:"attic-grue",label:"Grue",glyph:"◉",
+        flavor:"Something ravenous moves in the unlit attic. North would be unwise.",
+        visible:g=>g.region==="attic",
+        actions:g=>[action("examine","Examine",()=>{
+          note("A pair of eyes glints beyond the rafters. There is a grue here.");
+        })]},
       {id:"kitchen-window",label:"Window",image:"assets/window-half-open.svg",
         flavor:g=>g.windowOpen
           ? "The window stands open. Walk south from outside to enter, or north from inside to leave."
@@ -1352,6 +1366,22 @@
       const cave=activeCave();
       const next=neighbor(game.position,direction,cave.n);
       game.transient=new Set();
+      // A grue owns the unlit northern attic. Even a single step into
+      // that darkness is fatal; waking returns the hero to the forest.
+      if(game.region==="attic" && direction==="up") {
+        const forest=5*game.cave.n+4;
+        game.region="grounds";
+        game.position=forest;
+        game.outdoorPosition=forest;
+        game.visited=game.outdoorVisited;
+        game.visited.add(forest);
+        game.moveVisual=null;walkingFrame=null;
+        selectedPerceptId=null;lastVisiblePercepts=new Set();lastPerceptSignatures=new Map();
+        game.moves++;
+        deathCue.volume=.65;playSound(deathCue,"Grue");
+        note("A grue devours you in the darkness. You awaken at the edge of the forest.");
+        render();return true;
+      }
       // The open window is a passage, not a second Enter/Leave menu.
       // Outdoors: the south tile is the cottage. Indoors: north from the
       // window-adjacent kitchen floor tile crosses back to the same clearing.
@@ -1499,12 +1529,28 @@
         "water-bottle":{x:307,y:347,w:57,h:100},
         "pepper-sack":{x:371,y:337,w:81,h:111},
         "kitchen-window":{x:422,y:86,w:139,h:121},
-        "living-door":{x:70,y:350,w:86,h:110},
+        "living-door":{x:39,y:314,w:91,h:175},
         "attic-stairs":{x:570,y:100,w:79,h:143}
       },
       living:{"living-door":{x:565,y:295,w:87,h:155}},
-      attic:{"attic-stairs":{x:526,y:517,w:128,h:130}}
+      attic:{"attic-stairs":{x:526,y:517,w:128,h:130},"attic-grue":{x:376,y:238,w:73,h:54}}
     };
+    // The illustration's movable objects are the SAME drawing paths as
+    // its original table art, now independently rendered according to state.
+    function placeKitchenArt() {
+      if(game.region!=="kitchen")return;
+      for(const [id,asset] of [
+        ["water-bottle","assets/kitchen-bottle-art.svg"],
+        ["pepper-sack","assets/kitchen-pepper-art.svg"]
+      ]) {
+        if(game.items[id]!=="kitchen")continue;
+        const img=document.createElement("img");
+        img.className="kitchen-scene-object";
+        img.src=asset;img.alt="";
+        img.setAttribute("aria-hidden","true");
+        board.append(img);
+      }
+    }
     function placeKitchenHotspots(items,alerts) {
       for(const item of items) {
         const region=KITCHEN_HOTSPOTS[game.region]?.[item.id];
@@ -1734,7 +1780,7 @@
           item,false,category));
         ui.things.append(row);
       }
-      if(game.region!=="grounds") placeKitchenHotspots(visibleObjects,alerts);
+      if(game.region!=="grounds") {placeKitchenArt();placeKitchenHotspots(visibleObjects,alerts);}
       else placeBoardPercepts(visibleObjects,alerts,camera,cave);
       lastVisiblePercepts=visibleIds;
       lastPerceptSignatures=currentSignatures;

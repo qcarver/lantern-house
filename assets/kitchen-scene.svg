@@ -46,12 +46,8 @@
 <rect x="283" y="384" width="186" height="107" fill="#80502f" stroke="#503326" stroke-width="11"/>
 <rect x="280" y="346" width="202" height="107" fill="#b77b46" stroke="#4f3829" stroke-width="9"/>
 <path d="M302 372h158M303 413h155" stroke="#d1975a" stroke-width="5"/>
-<rect x="326" y="378" width="11" height="62" fill="#3c5b38"/>
-<path d="M314 376v-10h33v10l8 12v50h-47v-49z" fill="#4a834e" stroke="#2a513c" stroke-width="6"/>
-<path d="M320 398h25" stroke="#a8c99f" stroke-width="4"/>
-<path d="M385 395q-11-22-4-31h61q5 17-4 31l7 36h-66z" fill="#d1ad74" stroke="#795337" stroke-width="6"/>
-<path d="M386 367h50" stroke="#6f4733" stroke-width="9"/>
-<path d="m397 366-5-17 12 6 8-20 10 18 12-11-5 24" fill="#ad4331" stroke="#723428" stroke-width="5"/>
+
+
 <!-- Rug -->
 <rect x="288" y="516" width="220" height="94" fill="#a65e44" stroke="#69432d" stroke-width="11"/>
 <rect x="302" y="530" width="190" height="63" fill="none" stroke="#d7a266" stroke-width="8"/>
@@ -63,7 +59,10 @@
 <ellipse cx="621" cy="560" rx="28" ry="23" fill="#98683e" stroke="#593a2b" stroke-width="9"/>
 <rect x="593" y="561" width="56" height="63" fill="#916039" stroke="#593a2b" stroke-width="8"/>
 <ellipse cx="621" cy="622" rx="28" ry="11" fill="#735034" stroke="#533b2c" stroke-width="7"/>
-<!-- Exit threshold -->
-<rect x="295" y="629" width="114" height="60" fill="#3c3027" stroke="#876241" stroke-width="9"/>
-<rect x="310" y="640" width="82" height="49" fill="#765034" stroke="#b17d4b" stroke-width="5"/>
+<!-- Western passage to the living room: the sole interior door. -->
+<rect x="37" y="316" width="85" height="173" fill="#252a27" stroke="#80583b" stroke-width="12"/>
+<path d="M52 327v153M62 337v130" stroke="#ad8251" stroke-width="5"/>
+<rect x="79" y="349" width="8" height="112" fill="#4b3b30"/>
+<!-- southern wall remains solid; no misleading central exit -->
+<rect x="295" y="629" width="114" height="48" fill="#8f7150" stroke="#a48658" stroke-width="9"/>
 </svg>
