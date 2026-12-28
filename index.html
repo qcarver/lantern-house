@@ -741,6 +741,11 @@
     #board.kitchen-region.living-region.rug-open {
       background-image:url("assets/livingroom_open.png");
     }
+    #board.kitchen-region .scene-no-fly {
+      position:absolute;z-index:9500;pointer-events:none;
+      border:2px dashed #f2b95e;background:#d68c2220;opacity:0;
+    }
+    #board.kitchen-region.reveal-hotspots .scene-no-fly {opacity:1;}
     #board.kitchen-region .kitchen-scene-object {
       position:absolute;object-fit:fill;pointer-events:none;z-index:8000;
       image-rendering:pixelated;
@@ -1131,9 +1136,17 @@
         const r=Math.floor(i/7),c=i%7;
         if(r===0||r===6||c===0||c===6)blocked.add(i);
       }
-      // Only the lower portion of the tabletop obstructs movement. The
-      // previous upper row began well above the painted table.
-      if(id==="kitchen")for(const i of [31,32])blocked.add(i);
+      // Project the editor's table no-fly rectangle onto the 7x7 movement
+      // lattice. A cell is blocked when its center falls inside the rectangle.
+      // Border cells remain impassable regardless of the artwork.
+      if(id==="kitchen") {
+        const table=ROOM_HOTSPOTS.kitchen["table-no-fly"];
+        for(let row=1;row<n-1;row++)for(let col=1;col<n-1;col++) {
+          const x=(col+.5)*700/n,y=(row+.5)*700/n;
+          if(x>=table.x && x<=table.x+table.w &&
+             y>=table.y && y<=table.y+table.h)blocked.add(row*n+col);
+        }
+      }
       return {n,entry:-1,behindHouse:-1,wumpus:-1,gold:-1,map:-1,
         blocked,discoveredBlocked:new Set(blocked),pits:new Set(),
         floorVariants:Array(49).fill(0)};
@@ -1219,6 +1232,12 @@
             revealPassage("living-trapdoor");
             note("You pull the rug aside. A trapdoor opens beneath it, revealing a dark descent.");
           })]},
+      {id:"trapdoor",label:"Trapdoor",glyph:"▤",
+        flavor:"A dark opening in the floor. The way down is not yet charted.",
+        visible:g=>g.region==="living"&&g.rugMoved,
+        actions:g=>[action("examine","Examine",()=>{
+          note("The trapdoor stands open. You can see the stairs, but the lower room is not yet accessible.");
+        })]},
       {id:"living-door",label:"Doorway",glyph:"▯",
         flavor:g=>g.region==="living"?"The kitchen lies east.":"The living room lies west.",
         visible:g=>g.region==="kitchen"||g.region==="living",
@@ -1596,24 +1615,126 @@
     // All events dispatch the existing noun/verb actions—no duplicate state.
     // 700x700 source-image coordinates. Kitchen artwork occupies 67% of
     // the board; each room's hotspot uses that same backdrop transform.
-    const KITCHEN_HOTSPOTS={
-      kitchen:{
-        "water-bottle":{x:313,y:359,w:61,h:88},
-        "pepper-sack":{x:379,y:354,w:83,h:94},
-        "kitchen-window":{x:276,y:72,w:162,h:155},
-        "living-door":{x:19,y:207,w:146,h:195},
-        "attic-stairs":{x:546,y:200,w:106,h:244}
+    // Exported by the room-hotspot editor (700x700 image coordinates).
+    // These inline values also work if a deployment omits the JSON asset.
+    // If assets/room-hotspots.json is present, it replaces this copy at load.
+    let ROOM_HOTSPOTS={
+      "kitchen": {
+            "water-bottle": {
+                  "x": 313,
+                  "y": 359,
+                  "w": 61,
+                  "h": 88
+            },
+            "pepper-sack": {
+                  "x": 379,
+                  "y": 354,
+                  "w": 83,
+                  "h": 94
+            },
+            "kitchen-window": {
+                  "x": 287.39,
+                  "y": 48.35,
+                  "w": 161.17,
+                  "h": 116.36
+            },
+            "living-door": {
+                  "x": 32.14,
+                  "y": 294.61,
+                  "w": 54.59,
+                  "h": 195.13
+            },
+            "attic-stairs": {
+                  "x": 564.4,
+                  "y": 49.31,
+                  "w": 98.81,
+                  "h": 308.14
+            },
+            "table-no-fly": {
+                  "x": 271.96,
+                  "y": 357.95,
+                  "w": 229.16,
+                  "h": 198.37
+            }
       },
-      living:{
-        "living-door":{x:18,y:213,w:159,h:188},
-        "trophy-case":{x:231,y:36,w:245,h:174},
-        "oriental-rug":{x:212,y:337,w:286,h:210}
+      "living": {
+            "living-door": {
+                  "x": 35.04,
+                  "y": 328.54,
+                  "w": 36.8,
+                  "h": 162.95
+            },
+            "trophy-case": {
+                  "x": 222.24,
+                  "y": 69.29,
+                  "w": 253.48,
+                  "h": 227.7
+            },
+            "oriental-rug": {
+                  "x": 164.69,
+                  "y": 318.6,
+                  "w": 348.7,
+                  "h": 256.12
+            },
+            "trapdoor": {
+                  "x": 200.63,
+                  "y": 390.74,
+                  "w": 273.34,
+                  "h": 104.26
+            }
       },
-      attic:{
-        "attic-stairs":{x:276,y:340,w:184,h:232},
-        "attic-grue":{x:390,y:233,w:98,h:43}
+      "attic": {
+            "attic-stairs": {
+                  "x": 290.89,
+                  "y": 483.68,
+                  "w": 112.11,
+                  "h": 166.38
+            },
+            "attic-grue": {
+                  "x": 375.11,
+                  "y": 198.83,
+                  "w": 104.12,
+                  "h": 93.78
+            }
       }
-    };
+};
+    function validRoomHotspots(doc) {
+      if(doc?.schema!=="lantern-house.hotspots.v1" || doc.coordinateSpace!==700)return false;
+      for(const [room,names] of Object.entries(ROOM_HOTSPOTS)) {
+        for(const name of Object.keys(names)) {
+          const r=doc.rooms?.[room]?.[name];
+          if(!r || ![r.x,r.y,r.w,r.h].every(Number.isFinite) ||
+            r.x<0 || r.y<0 || r.w<=0 || r.h<=0 ||
+            r.x+r.w>700.01 || r.y+r.h>700.01)return false;
+        }
+      }
+      return true;
+    }
+    async function loadRoomHotspots() {
+      try {
+        const response=await fetch("assets/room-hotspots.json",{cache:"no-store"});
+        if(!response.ok)throw Error("hotspot data unavailable");
+        const doc=await response.json();
+        if(!validRoomHotspots(doc))throw Error("invalid hotspot data");
+        ROOM_HOTSPOTS=doc.rooms;
+        if(game) {
+          game.rooms.kitchen=makeIndoorRoom("kitchen");
+          render();
+        }
+      } catch(error) {
+        // Static fallback remains playable when an older deploy omits JSON.
+        console.info("Lantern House: using bundled hotspot geometry.",error.message);
+      }
+    }
+    function sceneRect(rect,region=game.region) {
+      const scale=region==="kitchen"?.67:1,pad=(1-scale)/2;
+      return {
+        left:((pad+rect.x/700*scale)*100)+"%",
+        top:((pad+rect.y/700*scale)*100)+"%",
+        width:(rect.w/700*scale*100)+"%",
+        height:(rect.h/700*scale*100)+"%"
+      };
+    }
     // The illustration's movable objects are the SAME drawing paths as
     // its original table art, now independently rendered according to state.
     // Same transparent sprite is shared by the room overlay, nearby
@@ -1624,35 +1745,35 @@
     });
     function placeKitchenArt() {
       if(game.region!=="kitchen")return;
-      const scale=.67,pad=(1-scale)/2;
       for(const id of Object.keys(THING_SPRITES)) {
         if(game.items[id]!=="kitchen")continue;
-        const region=KITCHEN_HOTSPOTS.kitchen[id];
+        const region=ROOM_HOTSPOTS.kitchen[id];
         const img=document.createElement("img");
         img.className="kitchen-scene-object";
         img.src=THING_SPRITES[id];
         img.alt="";img.setAttribute("aria-hidden","true");
-        img.style.left=((pad+region.x/700*scale)*100)+"%";
-        img.style.top=((pad+region.y/700*scale)*100)+"%";
-        img.style.width=(region.w/700*scale*100)+"%";
-        img.style.height=(region.h/700*scale*100)+"%";
+        Object.assign(img.style,sceneRect(region));
         board.append(img);
       }
     }
+    function drawNoFlyZone() {
+      if(game.region!=="kitchen")return;
+      const area=document.createElement("div");
+      area.className="scene-no-fly";
+      Object.assign(area.style,sceneRect(ROOM_HOTSPOTS.kitchen["table-no-fly"]));
+      area.title="Table: movement blocked at tile centers inside this rectangle";
+      area.setAttribute("aria-hidden","true");
+      board.append(area);
+    }
     function placeKitchenHotspots(items,alerts) {
       for(const item of items) {
-        const region=KITCHEN_HOTSPOTS[game.region]?.[item.id];
+        const region=ROOM_HOTSPOTS[game.region]?.[item.id];
         if(!region)continue;
         const hit=document.createElement("button");
         hit.type="button";
         hit.className="scene-hotspot";
         if(alerts.has(item.id))hit.classList.add("scene-alert");
-        const scale=game.region==="kitchen"?.67:1;
-        const pad=(1-scale)/2;
-        hit.style.left=((pad+region.x/700*scale)*100)+"%";
-        hit.style.top=((pad+region.y/700*scale)*100)+"%";
-        hit.style.width=(region.w/700*scale*100)+"%";
-        hit.style.height=(region.h/700*scale*100)+"%";
+        Object.assign(hit.style,sceneRect(region));
         hit.title=item.label+" — "+flavorOf(item);
         hit.setAttribute("aria-label",item.label+". Show actions.");
         hit.setAttribute("aria-expanded",String(selectedPerceptId===item.id));
@@ -1869,7 +1990,7 @@
           item,false,category));
         ui.things.append(row);
       }
-      if(game.region!=="grounds") {placeKitchenArt();placeKitchenHotspots(visibleObjects,alerts);}
+      if(game.region!=="grounds") {placeKitchenArt();drawNoFlyZone();placeKitchenHotspots(visibleObjects,alerts);}
       else placeBoardPercepts(visibleObjects,alerts,camera,cave);
       lastVisiblePercepts=visibleIds;
       lastPerceptSignatures=currentSignatures;
@@ -2063,6 +2184,7 @@
       }
     });
     newGame();
+    loadRoomHotspots();
     requestAnimationFrame(focusGameBoard);
   })();
   </script>
