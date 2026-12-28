@@ -704,7 +704,7 @@
     .cell.house-tile .fog {opacity:0;}
     .cell.house-tile {background:#859475;}
     /* Kitchen scene experiment: source art is independent from its hit regions. */
-    #board.kitchen-region { isolation:isolate; background:#63795b url("assets/kitchen-scene.svg") center/100% 100% no-repeat; }
+    #board.kitchen-region { isolation:isolate; background:#63795b url("kitchen.png") center/100% 100% no-repeat; }
     #board.kitchen-region .cell {border-color:transparent;background:transparent;isolation:auto;}
     #board.kitchen-region .cell::before,
     #board.kitchen-region .cell::after,
@@ -735,9 +735,12 @@
     /* Three room atlas: living room west; attic north; kitchen southeast. */
     #board.kitchen-region {background-size:67% 67%;background-color:#687c63;}
     #board.kitchen-region.living-region {
-      background:#7a735d url("assets/living-scene.svg") center/100% 100% no-repeat;}
+      background:#7a735d url("livingroom.png") center/100% 100% no-repeat;}
     #board.kitchen-region.attic-region {
-      background:#796f55 url("assets/attic-scene.svg") center/100% 100% no-repeat;}
+      background:#796f55 url("attic.png") center/100% 100% no-repeat;}
+    #board.kitchen-region.living-region.rug-open {
+      background-image:url("livingroom_open.png");
+    }
     #board.kitchen-region .kitchen-scene-object {
       position:absolute;object-fit:fill;pointer-events:none;z-index:8000;
       image-rendering:pixelated;
@@ -747,9 +750,10 @@
     #board.kitchen-region.attic-region .scene-hotspot:hover,
     #board.kitchen-region.attic-region.reveal-hotspots .scene-hotspot {border-color:#9baabc;}
     .build-revision {
-      position:absolute;right:5%;bottom:6px;z-index:5;
+      position:absolute;right:5%;bottom:12px;z-index:5;
       font:600 .66rem/1 ui-monospace,SFMono-Regular,Consolas,monospace;
-      letter-spacing:.045em;color:#4b2b14;opacity:.82;
+      letter-spacing:.045em;color:#f4dfa2;opacity:.95;
+      text-shadow:0 1px 2px #281406,0 0 3px #42230d;
       pointer-events:auto;user-select:text;
     }
     #board:focus {outline:none;}
@@ -1093,7 +1097,7 @@
           rooms:{kitchen:makeIndoorRoom("kitchen"),living:makeIndoorRoom("living"),attic:makeIndoorRoom("attic")},
           roomPositions:{kitchen:29,living:26,attic:40},
           outdoorPosition:cave.entry, outdoorVisited:new Set([cave.entry]),
-          windowOpen:false, revealedPassages:new Set(),
+          windowOpen:false, rugMoved:false, revealedPassages:new Set(),
           items:{"pepper-sack":"kitchen","water-bottle":"kitchen","readme":"archived","leaflet":"archived"},
           position: cave.entry, facing: "right", arrows: config.arrows,
           score: 0, gold: false, map: false, wumpusAlive: true, alive: true, ended: false,
@@ -1199,6 +1203,20 @@
             :[read,take];
         }},
 
+      {id:"trophy-case",label:"Trophy Case",glyph:"▥",
+        flavor:"A glass-fronted cabinet stands against the back wall, awaiting treasures.",
+        visible:g=>g.region==="living",
+        actions:g=>[action("examine","Examine",()=>note("The trophy case stands empty, save for the promise of future discoveries."))]},
+      {id:"oriental-rug",label:"Oriental Rug",glyph:"▦",
+        flavor:g=>g.rugMoved?"The rug has been pulled aside. A dark trapdoor is exposed.":"An ornate rug covers something in the floor.",
+        visible:g=>g.region==="living",
+        actions:g=>g.rugMoved
+          ?[action("examine","Examine",()=>note("An open trapdoor leads into darkness. The descent is not yet navigable."))]
+          :[action("open","Move Rug",state=>{
+            state.rugMoved=true;
+            revealPassage("living-trapdoor");
+            note("You pull the rug aside. A trapdoor opens beneath it, revealing a dark descent.");
+          })]},
       {id:"living-door",label:"Doorway",glyph:"▯",
         flavor:g=>g.region==="living"?"The kitchen lies east.":"The living room lies west.",
         visible:g=>g.region==="kitchen"||g.region==="living",
@@ -1574,16 +1592,25 @@
 
     // Normalized rectangles share their scene's 700×700 coordinate space.
     // All events dispatch the existing noun/verb actions—no duplicate state.
+    // 700x700 source-image coordinates. Kitchen artwork occupies 67% of
+    // the board; each room's hotspot uses that same backdrop transform.
     const KITCHEN_HOTSPOTS={
       kitchen:{
-        "water-bottle":{x:307,y:347,w:57,h:100},
-        "pepper-sack":{x:371,y:337,w:81,h:111},
-        "kitchen-window":{x:422,y:86,w:139,h:121},
-        "living-door":{x:39,y:314,w:91,h:175},
-        "attic-stairs":{x:570,y:100,w:79,h:143}
+        "water-bottle":{x:313,y:359,w:61,h:88},
+        "pepper-sack":{x:379,y:354,w:83,h:94},
+        "kitchen-window":{x:276,y:72,w:162,h:155},
+        "living-door":{x:19,y:207,w:146,h:195},
+        "attic-stairs":{x:546,y:200,w:132,h:244}
       },
-      living:{"living-door":{x:565,y:295,w:87,h:155}},
-      attic:{"attic-stairs":{x:526,y:517,w:128,h:130},"attic-grue":{x:376,y:238,w:73,h:54}}
+      living:{
+        "living-door":{x:18,y:213,w:159,h:188},
+        "trophy-case":{x:231,y:36,w:245,h:174},
+        "oriental-rug":{x:212,y:337,w:286,h:210}
+      },
+      attic:{
+        "attic-stairs":{x:276,y:456,w:184,h:232},
+        "attic-grue":{x:410,y:276,w:98,h:130}
+      }
     };
     // The illustration's movable objects are the SAME drawing paths as
     // its original table art, now independently rendered according to state.
@@ -1653,6 +1680,7 @@
       board.classList.toggle("kitchen-region",game.region!=="grounds");
       board.classList.toggle("living-region",game.region==="living");
       board.classList.toggle("attic-region",game.region==="attic");
+      board.classList.toggle("rug-open",game.region==="living"&&game.rugMoved);
       kitchenHint.classList.toggle("visible",game.region!=="grounds");
       updateHotspotReveal();
       const camera = cameraOrigin(game.position, cave.n);
