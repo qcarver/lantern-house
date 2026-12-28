@@ -704,7 +704,7 @@
     .cell.house-tile .fog {opacity:0;}
     .cell.house-tile {background:#859475;}
     /* Kitchen scene experiment: source art is independent from its hit regions. */
-    #board.kitchen-region { isolation:isolate; background:#63795b url("kitchen.png") center/100% 100% no-repeat; }
+    #board.kitchen-region { isolation:isolate; background:#63795b url("assets/kitchen.png") center/100% 100% no-repeat; }
     #board.kitchen-region .cell {border-color:transparent;background:transparent;isolation:auto;}
     #board.kitchen-region .cell::before,
     #board.kitchen-region .cell::after,
@@ -735,18 +735,18 @@
     /* Three room atlas: living room west; attic north; kitchen southeast. */
     #board.kitchen-region {background-size:67% 67%;background-color:#687c63;}
     #board.kitchen-region.living-region {
-      background:#7a735d url("livingroom.png") center/100% 100% no-repeat;}
+      background:#7a735d url("assets/livingroom.png") center/100% 100% no-repeat;}
     #board.kitchen-region.attic-region {
-      background:#796f55 url("attic.png") center/100% 100% no-repeat;}
+      background:#796f55 url("assets/attic.png") center/100% 100% no-repeat;}
     #board.kitchen-region.living-region.rug-open {
-      background-image:url("livingroom_open.png");
+      background-image:url("assets/livingroom_open.png");
     }
     #board.kitchen-region .kitchen-scene-object {
       position:absolute;object-fit:fill;pointer-events:none;z-index:8000;
       image-rendering:pixelated;
     }
     #board.kitchen-region.attic-region {background-color:#111821;}
-    #board.kitchen-region.attic-region .cell:not(.has-agent){filter:brightness(.52);}
+    /* The attic PNG is already dark; do not dim tiles above it. */
     #board.kitchen-region.attic-region .scene-hotspot:hover,
     #board.kitchen-region.attic-region.reveal-hotspots .scene-hotspot {border-color:#9baabc;}
     .build-revision {
