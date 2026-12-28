@@ -3,6 +3,14 @@
 
 Example:
   python3 lantern_hotspot_editor.py --assets ~/Dev/lantern-house/assets --scale 0.67
+  python3 lantern_hotspot_editor.py --assets assets --output assets/room-hotspots.json \\
+      --scale 0.67 --board-width 1120 --board-height 616
+
+For pixel-accurate comparison, measure Chrome's #board element with:
+  const r=document.querySelector('#board').getBoundingClientRect();
+  console.log(Math.round(r.width), Math.round(r.height));
+Pass those values as --board-width and --board-height. Browser CSS pixels can
+differ from Tk physical pixels on HiDPI systems; screen scaling still matters.
 
 Select a named object on the left. Drag its rectangle on the picture to move it;
 drag the yellow lower-right handle to resize it. For a rectangle that has not
@@ -52,10 +60,12 @@ def clamp(v, a, b):
 
 
 class Editor:
-    def __init__(self, assets: Path, output: Path, scale: float = 0.67):
+    def __init__(self, assets: Path, output: Path, scale: float = 0.67, board_width: int | None = None, board_height: int | None = None):
         self.assets = assets
         self.output = output
         self.kitchen_scale = scale
+        self.board_width = board_width
+        self.board_height = board_height
         self.rooms = {room: {key: list(rect) for key, rect in items.items()}
                       for room, items in DEFAULTS.items()}
         if output.is_file():
@@ -75,7 +85,8 @@ class Editor:
         self.original = None
         self.dirty = False
         self.root = tk.Tk()
-        self.root.title("Lantern House · Room Hotspots")
+        self.root.title("Lantern House · Room Hotspots" +
+                        (f" · {board_width}x{board_height}px" if board_width else " · automatic square preview"))
         self.root.configure(bg="#20272b")
         self.root.protocol("WM_DELETE_WINDOW", self.close)
         bar = tk.Frame(self.root, bg="#20272b")
@@ -120,14 +131,14 @@ class Editor:
 
     def image_to_board(self, x, y):
         scale, offset = self.art_scale(), self.art_offset()
-        return ((offset + x * scale) * self.factor,
-                (offset + y * scale) * self.factor)
+        return ((offset + x * scale) * self.factor_x,
+                (offset + y * scale) * self.factor_y)
 
     def canvas_point(self, event):
         # Invert the same transform used to draw the image and rectangles.
         scale, offset = self.art_scale(), self.art_offset()
-        return (clamp((event.x / self.factor - offset) / scale, 0, SIZE),
-                clamp((event.y / self.factor - offset) / scale, 0, SIZE))
+        return (clamp((event.x / self.factor_x - offset) / scale, 0, SIZE),
+                clamp((event.y / self.factor_y - offset) / scale, 0, SIZE))
 
     def draw_room(self):
         path = self.assets / ROOM_IMAGES[self.room]
@@ -137,16 +148,25 @@ class Editor:
         with Image.open(path) as img:
             orig = ImageOps.exif_transpose(img).convert("RGB")
         screen = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
-        dim = min(int(screen[0] * .67), int(screen[1] * .74), 850)
-        self.factor = dim / SIZE
+        # Browser board uses 7 independent tile widths and heights and is
+        # typically rectangular. Preview its actual dimensions when supplied.
+        if self.board_width is not None:
+            width, height = self.board_width, self.board_height
+        else:
+            dim = min(int(screen[0] * .67), int(screen[1] * .74), 850)
+            width = height = dim
+        self.factor_x = width / SIZE
+        self.factor_y = height / SIZE
         scale = self.art_scale()
-        inset = max(1, round(dim * scale))
-        pic = orig.resize((inset, inset), Image.Resampling.LANCZOS)
-        backdrop = Image.new("RGB", (dim, dim), "#687c63" if self.room == "kitchen" else "#101517")
-        margin = round((dim - inset) / 2)
-        backdrop.paste(pic, (margin, margin))
+        inset_w = max(1, round(width * scale))
+        inset_h = max(1, round(height * scale))
+        pic = orig.resize((inset_w, inset_h), Image.Resampling.LANCZOS)
+        backdrop = Image.new("RGB", (width, height), "#687c63" if self.room == "kitchen" else "#101517")
+        margin_x = round((width - inset_w) / 2)
+        margin_y = round((height - inset_h) / 2)
+        backdrop.paste(pic, (margin_x, margin_y))
         self.photo = ImageTk.PhotoImage(backdrop)
-        self.canvas.configure(width=dim, height=dim)
+        self.canvas.configure(width=width, height=height)
         self.items.delete(0, "end")
         for key in self.rooms[self.room]:
             self.items.insert("end", key)
@@ -191,8 +211,9 @@ class Editor:
         self.start = (x, y)
         self.original = self.rooms[self.room][self.selected][:]
         rx, ry, rw, rh = self.original
-        tolerance = 12 / (self.factor * self.art_scale())
-        if abs(x-(rx+rw)) <= tolerance and abs(y-(ry+rh)) <= tolerance:
+        tolerance_x = 12 / (self.factor_x * self.art_scale())
+        tolerance_y = 12 / (self.factor_y * self.art_scale())
+        if abs(x-(rx+rw)) <= tolerance_x and abs(y-(ry+rh)) <= tolerance_y:
             self.drag_mode = "resize"
         elif rx <= x <= rx+rw and ry <= y <= ry+rh:
             self.drag_mode = "move"
@@ -264,11 +285,20 @@ def main():
     parser.add_argument("--assets", type=Path, default=Path("assets"), help="Directory with kitchen.png, livingroom.png, attic.png")
     parser.add_argument("--output", type=Path, default=Path("room-hotspots.json"), help="JSON output (loads existing values too)")
     parser.add_argument("--scale", type=float, default=0.67,
-                        help="Kitchen artwork size as a fraction of the full board (default: 0.67). Living room and attic remain at 1.0 to mirror the game")
+                        help="Kitchen artwork fraction within the board (default: 0.67); other rooms use 1.0")
+    parser.add_argument("--board-width", type=int, default=None,
+                        help="Browser board width in CSS pixels (supply with --board-height)")
+    parser.add_argument("--board-height", type=int, default=None,
+                        help="Browser board height in CSS pixels (supply with --board-width)")
     args = parser.parse_args()
     if not math.isfinite(args.scale) or not (0.1 <= args.scale <= 1.0):
         parser.error("--scale must be between 0.1 and 1.0")
-    Editor(args.assets.expanduser(), args.output.expanduser(), args.scale).root.mainloop()
+    if (args.board_width is None) != (args.board_height is None):
+        parser.error("--board-width and --board-height must be supplied together")
+    if args.board_width is not None and not (100 <= args.board_width <= 3000 and 100 <= args.board_height <= 3000):
+        parser.error("board dimensions must be between 100 and 3000 pixels")
+    Editor(args.assets.expanduser(), args.output.expanduser(), args.scale,
+           args.board_width, args.board_height).root.mainloop()
 
 if __name__ == "__main__":
     main()
