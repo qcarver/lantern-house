@@ -1136,13 +1136,15 @@
         const r=Math.floor(i/7),c=i%7;
         if(r===0||r===6||c===0||c===6)blocked.add(i);
       }
-      // Project the editor's table no-fly rectangle onto the 7x7 movement
-      // lattice. A cell is blocked when its center falls inside the rectangle.
-      // Border cells remain impassable regardless of the artwork.
+      // Convert the grid cell's on-screen center into *image-space* before
+      // testing collision. The kitchen artwork (and its authoring rectangles)
+      // occupies only the centered 67% of the board.
       if(id==="kitchen") {
         const table=ROOM_HOTSPOTS.kitchen["table-no-fly"];
+        const scale=.67,pad=(1-scale)/2;
         for(let row=1;row<n-1;row++)for(let col=1;col<n-1;col++) {
-          const x=(col+.5)*700/n,y=(row+.5)*700/n;
+          const x=(((col+.5)/n)-pad)/scale*700;
+          const y=(((row+.5)/n)-pad)/scale*700;
           if(x>=table.x && x<=table.x+table.w &&
              y>=table.y && y<=table.y+table.h)blocked.add(row*n+col);
         }
