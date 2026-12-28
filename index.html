@@ -1131,7 +1131,9 @@
         const r=Math.floor(i/7),c=i%7;
         if(r===0||r===6||c===0||c===6)blocked.add(i);
       }
-      if(id==="kitchen")for(const i of [24,25,31,32])blocked.add(i);
+      // Only the lower portion of the tabletop obstructs movement. The
+      // previous upper row began well above the painted table.
+      if(id==="kitchen")for(const i of [31,32])blocked.add(i);
       return {n,entry:-1,behindHouse:-1,wumpus:-1,gold:-1,map:-1,
         blocked,discoveredBlocked:new Set(blocked),pits:new Set(),
         floorVariants:Array(49).fill(0)};
@@ -1600,7 +1602,7 @@
         "pepper-sack":{x:379,y:354,w:83,h:94},
         "kitchen-window":{x:276,y:72,w:162,h:155},
         "living-door":{x:19,y:207,w:146,h:195},
-        "attic-stairs":{x:546,y:200,w:132,h:244}
+        "attic-stairs":{x:546,y:200,w:106,h:244}
       },
       living:{
         "living-door":{x:18,y:213,w:159,h:188},
@@ -1608,8 +1610,8 @@
         "oriental-rug":{x:212,y:337,w:286,h:210}
       },
       attic:{
-        "attic-stairs":{x:276,y:456,w:184,h:232},
-        "attic-grue":{x:410,y:276,w:98,h:130}
+        "attic-stairs":{x:276,y:340,w:184,h:232},
+        "attic-grue":{x:390,y:233,w:98,h:43}
       }
     };
     // The illustration's movable objects are the SAME drawing paths as
